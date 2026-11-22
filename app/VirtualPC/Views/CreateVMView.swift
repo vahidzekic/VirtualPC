@@ -12,6 +12,15 @@ struct CreateVMView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Button {
+                        vm = .ubuntuServer()
+                    } label: {
+                        Label("Šablon: Ubuntu Server sa SSH-om", systemImage: "server.rack")
+                    }
+                    Link("Preuzmi Ubuntu Server ISO (ARM64)", destination: VMConfiguration.ubuntuISOURL)
+                        .font(.footnote)
+                }
                 TextField("Ime", text: $vm.name)
                 Picker("Arhitektura", selection: $vm.architecture) {
                     ForEach(VMArchitecture.allCases) { Text($0.label).tag($0) }
@@ -23,6 +32,29 @@ struct CreateVMView: View {
                     ForEach(VMDisplayMode.allCases) { Text($0.label).tag($0) }
                 }
                 Button(iso?.lastPathComponent ?? "Izaberi ISO (opciono)") { pickISO = true }
+                Section {
+                    ForEach($vm.portForwards) { $fwd in
+                        HStack {
+                            Text("Telefon")
+                            TextField("2222", value: $fwd.hostPort, format: .number.grouping(.never))
+                                .keyboardType(.numberPad).frame(width: 70)
+                            Image(systemName: "arrow.right")
+                            Text("VM")
+                            TextField("22", value: $fwd.guestPort, format: .number.grouping(.never))
+                                .keyboardType(.numberPad).frame(width: 60)
+                        }
+                    }
+                    .onDelete { vm.portForwards.remove(atOffsets: $0) }
+                    Button("Dodaj port") {
+                        let next = (vm.portForwards.map(\.hostPort).max() ?? 2221) + 1
+                        vm.portForwards.append(PortForward(hostPort: next, guestPort: vm.portForwards.isEmpty ? 22 : 80))
+                    }
+                    Toggle("Radi i kad je aplikacija u pozadini", isOn: $vm.keepRunningInBackground)
+                } header: {
+                    Text("Mreža")
+                } footer: {
+                    Text("Portovi telefona (iznad 1024) se prosleđuju u VM. Za SSH sa Mac-a: telefon 2222 → VM 22.")
+                }
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .navigationTitle("Novi VM")
@@ -41,5 +73,6 @@ struct CreateVMView: View {
         }
     }
 
+    /// Ostavi bar polovinu fizičke memorije telefonu i samoj aplikaciji.
     private var maxMemoryMB: Int { max(512, Int(ProcessInfo.processInfo.physicalMemory / 1_048_576 / 2)) }
 }

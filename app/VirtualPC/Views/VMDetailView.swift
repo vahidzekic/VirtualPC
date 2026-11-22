@@ -13,6 +13,7 @@ struct VMDetailView: View {
         VStack(spacing: 12) {
             // Na niskom ekranu (iPhone landscape) konzola dobija sav prostor.
             if wide && vSize != .compact { VMInfoGrid(vm: vm) }
+            if let port = vm.sshHostPort { SSHInfoView(port: port) }
             HStack {
                 Text(state.label).font(.subheadline)
                 Spacer()
@@ -33,6 +34,7 @@ struct VMDetailView: View {
     }
 }
 
+/// MVP: samo prikaz izlaza. Sledeći korak je unos preko serial.sock i grafički ekran preko VNC-a.
 struct ConsoleView: View {
     let text: String
     var body: some View {
@@ -49,6 +51,7 @@ struct ConsoleView: View {
     }
 }
 
+/// Na velikom ekranu iznad konzole prikazujemo specifikaciju VM-a.
 struct VMInfoGrid: View {
     let vm: VMConfiguration
     var body: some View {
@@ -58,8 +61,42 @@ struct VMInfoGrid: View {
             GridRow { Text("Disk").foregroundStyle(.secondary); Text("\(vm.diskSizeGB) GB qcow2") }
             GridRow { Text("ISO").foregroundStyle(.secondary); Text(vm.isoFileName ?? "nema") }
             GridRow { Text("Prikaz").foregroundStyle(.secondary); Text(vm.display.label) }
+            GridRow {
+                Text("Portovi").foregroundStyle(.secondary)
+                Text(vm.portForwards.isEmpty ? "nema" :
+                     vm.portForwards.map { "\($0.hostPort) → \($0.guestPort)" }.joined(separator: ", "))
+            }
         }
         .font(.callout)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Pokazuje tačnu ssh komandu za Mac: IP telefona na Wi-Fi mreži i prosleđeni port.
+struct SSHInfoView: View {
+    let port: Int
+    @State private var ip = NetworkInfo.wifiIPv4()
+    @State private var copied = false
+
+    private var command: String { "ssh -p \(port) ubuntu@\(ip ?? "<IP telefona>")" }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Image(systemName: "terminal")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(command).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                Text(ip == nil ? "Telefon nije na Wi-Fi mreži" : "Sa Mac-a na istoj Wi-Fi mreži")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(copied ? "Kopirano" : "Kopiraj") {
+                UIPasteboard.general.string = command
+                copied = true
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(10)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .onAppear { ip = NetworkInfo.wifiIPv4() }
     }
 }

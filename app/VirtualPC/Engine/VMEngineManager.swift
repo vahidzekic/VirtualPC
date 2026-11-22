@@ -1,11 +1,15 @@
 import Foundation
 
-/// QEMU se na iOS-u učitava kao biblioteka (dlopen) u posebnoj niti. Bez WITH_QEMU radi simulacija.
+/// Pokreće i zaustavlja VM-ove. Na iOS-u ne možemo da pravimo nove procese, pa se QEMU
+/// učitava kao dinamička biblioteka (dlopen) i vrti u posebnoj niti, kao u UTM-u.
+/// Bez WITH_QEMU flaga radi simulacija, da bi UI mogao da se razvija pre nego što je QEMU build spreman.
 @MainActor
 final class VMEngineManager: ObservableObject {
     @Published private(set) var states: [UUID: VMState] = [:]
     @Published private(set) var consoleOutput: [UUID: String] = [:]
-    let jitAvailable = JITStatus.isAvailable
+    /// JIT se uključuje preko StikDebug-a (dugme "Uključi JIT"), vidi docs/JIT-iPhone-Duo.md.
+    let jit = JITManager()
+    var jitAvailable: Bool { jit.isReady }
 
     func state(of vm: VMConfiguration) -> VMState { states[vm.id] ?? .stopped }
 
@@ -19,10 +23,14 @@ final class VMEngineManager: ObservableObject {
             serialSocket: socketURL(vm, "s"),
             qmpSocket: socketURL(vm, "q"))
         append(vm, "$ " + args.arguments.joined(separator: " ") + "\n")
+        if vm.keepRunningInBackground { BackgroundKeeper.shared.acquire() }
 
         #if WITH_QEMU
-        QEMURunner.shared.run(arguments: args.arguments) { [weak self] exitCode in
-            Task { @MainActor in self?.states[vm.id] = exitCode == 0 ? .stopped : .failed("kod \(exitCode)") }
+        QEMURunner.shared.run(arguments: args.arguments, jitRegion: jit.region) { [weak self] exitCode in
+            Task { @MainActor in
+                self?.states[vm.id] = exitCode == 0 ? .stopped : .failed("kod \(exitCode)")
+                if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
+            }
         }
         states[vm.id] = .running
         #else
@@ -31,6 +39,9 @@ final class VMEngineManager: ObservableObject {
             states[vm.id] = .running
             append(vm, jitAvailable ? "[sim] JIT aktivan\n" : "[sim] JIT nije aktivan, koristiće se interpreter\n")
             append(vm, "[sim] QEMU još nije ugrađen (Scripts/build-qemu.sh)\n")
+            if let port = vm.sshHostPort {
+                append(vm, "[sim] SSH će biti na \(NetworkInfo.wifiIPv4() ?? "<IP telefona>"):\(port) → VM:22\n")
+            }
         }
         #endif
     }
@@ -45,11 +56,13 @@ final class VMEngineManager: ObservableObject {
             try? await Task.sleep(for: .milliseconds(500))
             states[vm.id] = .stopped
             append(vm, "[sim] VM zaustavljen\n")
+            if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
         }
         #endif
     }
 
-    /// Unix socket putanje su ograničene na 104 bajta, pa soketi idu u tmp/.
+    /// Unix socket putanje su ograničene na 104 bajta, a putanja do Documents je predugačka,
+    /// pa soketi idu u kratke fajlove u tmp/.
     private func socketURL(_ vm: VMConfiguration, _ kind: String) -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("\(vm.id.uuidString.prefix(8))-\(kind).sock")
     }

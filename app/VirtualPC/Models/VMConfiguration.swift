@@ -20,11 +20,62 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
     var cpuCores: Int = 2
     var memoryMB: Int = 1024
     var diskSizeGB: Int = 8
-    var isoFileName: String?
+    var isoFileName: String?          // ISO kopiran u folder VM-a
     var display: VMDisplayMode = .serialConsole
+    var portForwards: [PortForward] = []
+    var keepRunningInBackground = true
     var createdAt = Date()
 
     static let diskFileName = "disk.qcow2"
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, architecture, cpuCores, memoryMB, diskSizeGB, isoFileName, display,
+             portForwards, keepRunningInBackground, createdAt
+    }
+
+    init(id: UUID = UUID(), name: String, architecture: VMArchitecture = .aarch64, cpuCores: Int = 2,
+         memoryMB: Int = 1024, diskSizeGB: Int = 8, isoFileName: String? = nil,
+         display: VMDisplayMode = .serialConsole, portForwards: [PortForward] = [],
+         keepRunningInBackground: Bool = true, createdAt: Date = Date()) {
+        self.id = id; self.name = name; self.architecture = architecture; self.cpuCores = cpuCores
+        self.memoryMB = memoryMB; self.diskSizeGB = diskSizeGB; self.isoFileName = isoFileName
+        self.display = display; self.portForwards = portForwards
+        self.keepRunningInBackground = keepRunningInBackground; self.createdAt = createdAt
+    }
+
+    /// VM-ovi sačuvani pre dodavanja mreže nemaju nova polja, pa ih čitamo sa podrazumevanim vrednostima.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UUID.self, forKey: .id),
+                  name: try c.decode(String.self, forKey: .name),
+                  architecture: try c.decode(VMArchitecture.self, forKey: .architecture),
+                  cpuCores: try c.decode(Int.self, forKey: .cpuCores),
+                  memoryMB: try c.decode(Int.self, forKey: .memoryMB),
+                  diskSizeGB: try c.decode(Int.self, forKey: .diskSizeGB),
+                  isoFileName: try c.decodeIfPresent(String.self, forKey: .isoFileName),
+                  display: try c.decode(VMDisplayMode.self, forKey: .display),
+                  portForwards: try c.decodeIfPresent([PortForward].self, forKey: .portForwards) ?? [],
+                  keepRunningInBackground: try c.decodeIfPresent(Bool.self, forKey: .keepRunningInBackground) ?? true,
+                  createdAt: try c.decode(Date.self, forKey: .createdAt))
+    }
+
+    /// Port za SSH sa Mac-a, ako postoji pravilo za gost port 22.
+    var sshHostPort: Int? { portForwards.first { $0.guestPort == 22 }?.hostPort }
+
+    /// Šablon za prvi pravi VM: Ubuntu Server (ARM64) sa SSH-om na portu 2222.
+    static func ubuntuServer() -> VMConfiguration {
+        VMConfiguration(name: "Ubuntu Server", architecture: .aarch64, cpuCores: 2,
+                        memoryMB: 2048, diskSizeGB: 16, display: .serialConsole,
+                        portForwards: [PortForward(hostPort: 2222, guestPort: 22)])
+    }
+    static let ubuntuISOURL = URL(string: "https://ubuntu.com/download/server/arm")!
+}
+
+/// Prosleđivanje TCP porta: <IP telefona>:hostPort → gost:guestPort (QEMU user-net hostfwd).
+struct PortForward: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var hostPort: Int
+    var guestPort: Int
 }
 
 enum VMState: Equatable {

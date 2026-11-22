@@ -1,6 +1,6 @@
 import Foundation
 
-/// VM-ovi su folderi u Documents/VMs/<uuid>/ sa config.json, disk.qcow2 i ISO fajlom.
+/// Čuva VM-ove kao foldere u Documents/VMs/<uuid>/ sa config.json, disk.qcow2 i ISO fajlom.
 @MainActor
 final class VMStore: ObservableObject {
     @Published private(set) var machines: [VMConfiguration] = []

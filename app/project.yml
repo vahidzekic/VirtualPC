@@ -22,6 +22,9 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIRequiresFullScreen: false
+        NSLocalNetworkUsageDescription: "VirtualPC prosleđuje portove (npr. SSH) da bi se sa računara na istoj mreži povezao na virtuelnu mašinu."
+        UIBackgroundModes: [audio]
+        LSApplicationQueriesSchemes: [stikdebug]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
     entitlements:
@@ -33,3 +36,6 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vahidzekic.virtualpc.app
         TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_OBJC_BRIDGING_HEADER: VirtualPC/JIT/VirtualPC-Bridging-Header.h
+        # Kad qemu/ isporuči libqemu-*.dylib u Frameworks/, uključi pravi QEMU:
+        # SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WITH_QEMU"
