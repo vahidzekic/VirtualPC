@@ -28,8 +28,8 @@ final class JITManager: ObservableObject {
     private(set) var region: JITRegion?
 
     /// Region se posle detach-a ne može povećati, pa ga dimenzionišemo unapred (Husk: 256 MiB).
-    static let regionSize = 256 * 1024 * 1024
-    static let bundleID = "com.vahidzekic.virtualpc.app"
+    nonisolated static let regionSize = 256 * 1024 * 1024
+    nonisolated static let bundleID = "com.vahidzekic.virtualpc.app"
 
     var isReady: Bool { if case .ready = state { return true } else { return false } }
 
