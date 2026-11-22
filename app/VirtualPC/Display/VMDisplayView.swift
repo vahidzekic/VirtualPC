@@ -120,7 +120,7 @@ private struct VNCSurface: UIViewRepresentable {
         v.session = session
         v.image = session.image
         if keyboardVisible && !v.isFirstResponder { v.becomeFirstResponder() }
-        if !keyboardVisible && v.isFirstResponder { v.resignFirstResponder() }
+        if !keyboardVisible && v.isFirstResponder { _ = v.resignFirstResponder() }
     }
 }
 
