@@ -17,3 +17,5 @@ qemu/out/
 *.img
 *.iso
 *.fd
+qemu/venv/
+qemu/brew*.log

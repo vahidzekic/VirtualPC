@@ -1,0 +1,45 @@
+--- a/tcg/region.c
++++ b/tcg/region.c
+@@ -658,13 +658,42 @@
+          "brk #0x69" :: "r" (addr), "r" (len) : "x0", "x1");
+ }
+ #endif
++
++/*
++ * VirtualPC: the host app may hand us a code buffer that a debugger already
++ * made executable (iOS 26+/TXM, StikDebug "brk #0xf00d" protocol), plus a
++ * vm_remap'd RW alias of it. When set, TCG uses that pair instead of
++ * allocating and preparing its own region.
++ */
++static void *vpc_jit_rx;
++static void *vpc_jit_rw;
++static size_t vpc_jit_size;
+ 
++__attribute__((visibility("default")))
++void qemu_ios_set_jit_region(void *rx, void *rw, size_t size)
++{
++    vpc_jit_rx = rx;
++    vpc_jit_rw = rw;
++    vpc_jit_size = size;
++}
++
+ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
+ {
+     kern_return_t ret;
+     mach_vm_address_t buf_rw, buf_rx;
+     vm_prot_t cur_prot, max_prot;
+     int orig_prot = PROT_READ | PROT_WRITE;
++
++    if (vpc_jit_rx && vpc_jit_rw && vpc_jit_size) {
++        if (size > vpc_jit_size) {
++            fprintf(stderr, "jit: tb-size %zu > preset region %zu, using preset\n",
++                        size, vpc_jit_size);
++        }
++        region.start_aligned = vpc_jit_rw;
++        region.total_size = MIN(size, vpc_jit_size);
++        tcg_splitwx_diff = (uintptr_t)vpc_jit_rx - (uintptr_t)vpc_jit_rw;
++        return PROT_READ | PROT_WRITE;
++    }
+ 
+ #if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
+     /* iOS 26 with TXM requires new workaround*/
