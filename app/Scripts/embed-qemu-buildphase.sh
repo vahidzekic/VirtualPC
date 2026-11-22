@@ -8,12 +8,13 @@ SRC="$SRCROOT/QEMU"
 APP="$TARGET_BUILD_DIR/$WRAPPER_NAME"
 FW="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
 mkdir -p "$FW"
-rsync -a --delete-excluded "$SRC/Frameworks/" "$FW/"
+rsync -a "$SRC/Frameworks/" "$FW/"
 [[ -d "$SRC/qemu" ]] && rsync -a --delete "$SRC/qemu/" "$APP/qemu/"
 [[ -f "$SRC/edk2-aarch64-code.fd" ]] && cp "$SRC/edk2-aarch64-code.fd" "$APP/"
 
 if [[ "${CODE_SIGNING_ALLOWED:-YES}" == "YES" && -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]]; then
-  for f in "$FW"/*.dylib; do
+  for f in "$FW"/*.dylib "$FW"/*.framework; do
+    [[ -e "$f" ]] || continue
     codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$f"
   done
 fi

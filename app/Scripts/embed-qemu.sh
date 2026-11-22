@@ -22,7 +22,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/Frameworks"
 seen=" "
 
 copy_with_deps() {   # $1 = putanja, $2 = ime u Frameworks/, $3 = lib/ folder
-  local f="$1" name="$2" lib="$3" dep depname
+  local f="$1" name="$2" lib="$3" dep depname fw
   case "$seen" in *" $name "*) return ;; esac
   seen="$seen$name "
   cp -L "$f" "$OUT/Frameworks/$name"
@@ -31,6 +31,14 @@ copy_with_deps() {   # $1 = putanja, $2 = ime u Frameworks/, $3 = lib/ folder
     depname="$(basename "$dep")"
     case "$dep" in /usr/lib/*|/System/*) continue ;; esac
     [[ "$depname" == libqemu-* ]] && continue
+    case "$dep" in
+      @rpath/*.framework/*)   # npr. @rpath/Hypervisor.framework/Hypervisor (UTM-ov HVF stub u JIT build-u)
+        fw="${dep#@rpath/}"; fw="${fw%%/*}"
+        case "$seen" in *" $fw "*) continue ;; esac
+        seen="$seen$fw "
+        if [[ -d "$lib/$fw" ]]; then cp -R "$lib/$fw" "$OUT/Frameworks/$fw"; chmod -R u+w "$OUT/Frameworks/$fw"; fi
+        continue ;;
+    esac
     if [[ -e "$lib/$depname" ]]; then
       copy_with_deps "$lib/$depname" "$depname" "$lib"
     else
@@ -85,6 +93,28 @@ if [[ -n "$missing" ]]; then
   echo "Dodaj folder sa njima: EXTRA_LIB_DIRS=~/VirtualPC-qemu/qemu/UTM/sysroot-iOS-TCI-arm64/lib $0 $*" >&2
   exit 1
 fi
+
+# Framework u .app mora imati Info.plist, inače instalacija na telefon odbije aplikaciju.
+for fwdir in "$OUT"/Frameworks/*.framework; do
+  [[ -d "$fwdir" ]] || continue
+  fwname="$(basename "$fwdir" .framework)"
+  if [[ ! -f "$fwdir/Info.plist" ]]; then
+    cat > "$fwdir/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>$fwname</string>
+  <key>CFBundleIdentifier</key><string>com.vahidzekic.virtualpc.$fwname</string>
+  <key>CFBundleName</key><string>$fwname</string>
+  <key>CFBundlePackageType</key><string>FMWK</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>MinimumOSVersion</key><string>17.0</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+</dict></plist>
+PLIST
+  fi
+done
 
 # ARM64 UEFI firmware u koren bundle-a.
 fw="$(ls "$OUT"/qemu/edk2-aarch64-code.fd "$OUT"/qemu/edk2-aarch64-code.fd.bz2 2>/dev/null | head -1 || true)"
