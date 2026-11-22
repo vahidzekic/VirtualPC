@@ -7,6 +7,8 @@ import Foundation
 final class VMEngineManager: ObservableObject {
     @Published private(set) var states: [UUID: VMState] = [:]
     @Published private(set) var consoleOutput: [UUID: String] = [:]
+    /// Grafički ekrani pokrenutih VM-ova (samo za prikaz "Grafički ekran").
+    @Published private(set) var displays: [UUID: VNCSession] = [:]
     /// JIT se uključuje preko StikDebug-a (dugme "Uključi JIT"), vidi docs/JIT-iPhone-Duo.md.
     let jit = JITManager()
     var jitAvailable: Bool { jit.isReady }
@@ -19,21 +21,30 @@ final class VMEngineManager: ObservableObject {
         let args = QEMUArguments(
             vm: vm, disk: store.diskURL(for: vm), iso: store.isoURL(for: vm),
             firmware: Bundle.main.url(forResource: "edk2-aarch64-code", withExtension: "fd"),
+            dataDir: Bundle.main.url(forResource: "qemu", withExtension: nil),
             useJIT: jitAvailable,
             serialSocket: socketURL(vm, "s"),
-            qmpSocket: socketURL(vm, "q"))
+            qmpSocket: socketURL(vm, "q"),
+            vncSocket: vncSocket(for: vm))
         append(vm, "$ " + args.arguments.joined(separator: " ") + "\n")
         if vm.keepRunningInBackground { BackgroundKeeper.shared.acquire() }
+
+        let display: VNCSession? = vm.display == .graphical ? VNCSession() : nil
+        displays[vm.id] = display
 
         #if WITH_QEMU
         QEMURunner.shared.run(arguments: args.arguments, jitRegion: jit.region) { [weak self] exitCode in
             Task { @MainActor in
+                self?.displays[vm.id]?.disconnect()
                 self?.states[vm.id] = exitCode == 0 ? .stopped : .failed("kod \(exitCode)")
                 if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
             }
         }
         states[vm.id] = .running
+        // QEMU otvara VNC socket tokom qemu_init; klijent pokušava dok se ne poveže.
+        display?.connect(socket: args.vncSocket)
         #else
+        display?.markUnavailable("Simulacija: QEMU još nije ugrađen")
         Task {
             try? await Task.sleep(for: .seconds(1))
             states[vm.id] = .running
@@ -55,11 +66,15 @@ final class VMEngineManager: ObservableObject {
         Task {
             try? await Task.sleep(for: .milliseconds(500))
             states[vm.id] = .stopped
+            displays[vm.id]?.disconnect()
             append(vm, "[sim] VM zaustavljen\n")
             if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
         }
         #endif
     }
+
+    /// Grafički ekran VM-a (QEMU -vnc unix:...), na koji se kači VMDisplayView.
+    func vncSocket(for vm: VMConfiguration) -> URL { socketURL(vm, "v") }
 
     /// Unix socket putanje su ograničene na 104 bajta, a putanja do Documents je predugačka,
     /// pa soketi idu u kratke fajlove u tmp/.

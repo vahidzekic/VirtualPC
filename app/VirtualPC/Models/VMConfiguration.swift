@@ -1,10 +1,28 @@
 import Foundation
 
 enum VMArchitecture: String, Codable, CaseIterable, Identifiable {
-    case aarch64, x86_64
+    case aarch64, x86_64, i386
     var id: String { rawValue }
+    /// Ime se poklapa sa bibliotekom: libqemu-<rawValue>-softmmu.dylib.
     var qemuSystem: String { "qemu-system-\(rawValue)" }
-    var label: String { self == .aarch64 ? "ARM64 (brže na iPhone-u)" : "x86_64 (sporije)" }
+    var isX86: Bool { self != .aarch64 }
+    var label: String {
+        switch self {
+        case .aarch64: "ARM64 (brže na iPhone-u)"
+        case .x86_64: "x86 64-bit (sporije)"
+        case .i386: "x86 32-bit (Windows 9x/XP, DOS)"
+        }
+    }
+}
+
+/// Koji virtuelni hardver VM dobija.
+/// - modern: virtio disk/mreža (Linux, novi Windows sa drajverima)
+/// - legacyPC: klasičan PC iz 90-ih koji stari sistemi prepoznaju bez drajvera
+///   (IDE, Cirrus VGA, NE2000, Sound Blaster 16, PS/2 miš i tastatura)
+enum VMHardwareProfile: String, Codable, CaseIterable, Identifiable {
+    case modern, legacyPC
+    var id: String { rawValue }
+    var label: String { self == .modern ? "Moderan (virtio)" : "Klasični PC (IDE, Cirrus, SB16)" }
 }
 
 enum VMDisplayMode: String, Codable, CaseIterable, Identifiable {
@@ -24,23 +42,28 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
     var display: VMDisplayMode = .serialConsole
     var portForwards: [PortForward] = []
     var keepRunningInBackground = true
+    var hardware: VMHardwareProfile = .modern
+    /// Pokreni sa CD-a (instalacija). Posle instalacije se isključuje da bi VM bootovao sa diska.
+    var bootFromCD = true
     var createdAt = Date()
 
     static let diskFileName = "disk.qcow2"
 
     enum CodingKeys: String, CodingKey {
         case id, name, architecture, cpuCores, memoryMB, diskSizeGB, isoFileName, display,
-             portForwards, keepRunningInBackground, createdAt
+             portForwards, keepRunningInBackground, hardware, bootFromCD, createdAt
     }
 
     init(id: UUID = UUID(), name: String, architecture: VMArchitecture = .aarch64, cpuCores: Int = 2,
          memoryMB: Int = 1024, diskSizeGB: Int = 8, isoFileName: String? = nil,
          display: VMDisplayMode = .serialConsole, portForwards: [PortForward] = [],
-         keepRunningInBackground: Bool = true, createdAt: Date = Date()) {
+         keepRunningInBackground: Bool = true, hardware: VMHardwareProfile = .modern,
+         bootFromCD: Bool = true, createdAt: Date = Date()) {
         self.id = id; self.name = name; self.architecture = architecture; self.cpuCores = cpuCores
         self.memoryMB = memoryMB; self.diskSizeGB = diskSizeGB; self.isoFileName = isoFileName
         self.display = display; self.portForwards = portForwards
-        self.keepRunningInBackground = keepRunningInBackground; self.createdAt = createdAt
+        self.keepRunningInBackground = keepRunningInBackground; self.hardware = hardware
+        self.bootFromCD = bootFromCD; self.createdAt = createdAt
     }
 
     /// VM-ovi sačuvani pre dodavanja mreže nemaju nova polja, pa ih čitamo sa podrazumevanim vrednostima.
@@ -56,6 +79,8 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
                   display: try c.decode(VMDisplayMode.self, forKey: .display),
                   portForwards: try c.decodeIfPresent([PortForward].self, forKey: .portForwards) ?? [],
                   keepRunningInBackground: try c.decodeIfPresent(Bool.self, forKey: .keepRunningInBackground) ?? true,
+                  hardware: try c.decodeIfPresent(VMHardwareProfile.self, forKey: .hardware) ?? .modern,
+                  bootFromCD: try c.decodeIfPresent(Bool.self, forKey: .bootFromCD) ?? true,
                   createdAt: try c.decode(Date.self, forKey: .createdAt))
     }
 
@@ -69,6 +94,14 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
                         portForwards: [PortForward(hostPort: 2222, guestPort: 22)])
     }
     static let ubuntuISOURL = URL(string: "https://ubuntu.com/download/server/arm")!
+
+    /// Šablon za Windows 98 (ISO donosi korisnik). Win98 vidi samo jedno jezgro, a sa više od
+    /// 512 MB RAM-a ume da se ne pokrene, pa je 256 MB sigurna vrednost. 2 GB disk staje u FAT32.
+    static func windows98() -> VMConfiguration {
+        VMConfiguration(name: "Windows 98", architecture: .i386, cpuCores: 1,
+                        memoryMB: 256, diskSizeGB: 2, display: .graphical,
+                        keepRunningInBackground: true, hardware: .legacyPC, bootFromCD: true)
+    }
 }
 
 /// Prosleđivanje TCP porta: <IP telefona>:hostPort → gost:guestPort (QEMU user-net hostfwd).

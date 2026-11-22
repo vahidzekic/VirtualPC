@@ -6,6 +6,8 @@ struct VMDetailView: View {
     @EnvironmentObject var engine: VMEngineManager
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
+    @State private var showConsole = false
+    @State private var fullScreen = false
 
     var body: some View {
         let state = engine.state(of: vm)
@@ -26,7 +28,27 @@ struct VMDetailView: View {
                         .disabled(state == .starting || state == .stopping)
                 }
             }
-            ConsoleView(text: engine.consoleOutput[vm.id] ?? "")
+            if vm.isoFileName != nil && state == .stopped {
+                Toggle("Pokreni sa CD-a (instalacija)", isOn: Binding(
+                    get: { vm.bootFromCD },
+                    set: { var v = vm; v.bootFromCD = $0; try? store.save(v) }))
+                .font(.subheadline)
+            }
+            if vm.display == .graphical, let display = engine.displays[vm.id] {
+                Picker("Prikaz", selection: $showConsole) {
+                    Text("Ekran").tag(false)
+                    Text("Konzola").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if showConsole {
+                    ConsoleView(text: engine.consoleOutput[vm.id] ?? "")
+                } else {
+                    VMDisplayView(session: display, onFullScreen: { fullScreen = true })
+                        .fullScreenCover(isPresented: $fullScreen) { VMFullScreenDisplay(session: display) }
+                }
+            } else {
+                ConsoleView(text: engine.consoleOutput[vm.id] ?? "")
+            }
         }
         .padding(wide ? 24 : 16)
         .navigationTitle(vm.name)
@@ -61,6 +83,9 @@ struct VMInfoGrid: View {
             GridRow { Text("Disk").foregroundStyle(.secondary); Text("\(vm.diskSizeGB) GB qcow2") }
             GridRow { Text("ISO").foregroundStyle(.secondary); Text(vm.isoFileName ?? "nema") }
             GridRow { Text("Prikaz").foregroundStyle(.secondary); Text(vm.display.label) }
+            if vm.architecture.isX86 {
+                GridRow { Text("Hardver").foregroundStyle(.secondary); Text(vm.hardware.label) }
+            }
             GridRow {
                 Text("Portovi").foregroundStyle(.secondary)
                 Text(vm.portForwards.isEmpty ? "nema" :

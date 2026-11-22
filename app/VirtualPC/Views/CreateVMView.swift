@@ -20,6 +20,13 @@ struct CreateVMView: View {
                     }
                     Link("Preuzmi Ubuntu Server ISO (ARM64)", destination: VMConfiguration.ubuntuISOURL)
                         .font(.footnote)
+                    Button {
+                        vm = .windows98()
+                    } label: {
+                        Label("Šablon: Windows 98", systemImage: "pc")
+                    }
+                } footer: {
+                    Text("Za Windows 98 izaberi svoj instalacioni ISO ispod. Bez JIT-a radi veoma sporo.")
                 }
                 TextField("Ime", text: $vm.name)
                 Picker("Arhitektura", selection: $vm.architecture) {
@@ -28,6 +35,11 @@ struct CreateVMView: View {
                 Stepper("CPU jezgra: \(vm.cpuCores)", value: $vm.cpuCores, in: 1...ProcessInfo.processInfo.processorCount)
                 Stepper("RAM: \(vm.memoryMB) MB", value: $vm.memoryMB, in: 256...maxMemoryMB, step: 256)
                 Stepper("Disk: \(vm.diskSizeGB) GB", value: $vm.diskSizeGB, in: 1...128)
+                if vm.architecture.isX86 {
+                    Picker("Hardver", selection: $vm.hardware) {
+                        ForEach(VMHardwareProfile.allCases) { Text($0.label).tag($0) }
+                    }
+                }
                 Picker("Prikaz", selection: $vm.display) {
                     ForEach(VMDisplayMode.allCases) { Text($0.label).tag($0) }
                 }
