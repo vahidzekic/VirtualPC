@@ -10,7 +10,8 @@ set -euo pipefail
 KIND="${1:?ubuntu|alpine}"; IMAGE="${2:?putanja do image-a}"
 BUNDLE=com.vahidzekic.virtualpc.app
 HERE="$(cd "$(dirname "$0")" && pwd)"
-DEVICE="${DEVICE:-$(xcrun devicectl list devices 2>/dev/null | awk '/connected/ && /iPhone/ {for(i=1;i<=NF;i++) if ($i ~ /^[0-9A-F-]{36}$/) {print $i; exit}}')}"
+# Pravi (ne simulirani) iPhone: red sa "available"/"connected", ID je UDID (00008160-...) ili CoreDevice UUID.
+DEVICE="${DEVICE:-$(xcrun devicectl list devices 2>/dev/null | awk 'tolower($0) ~ /iphone/ && tolower($0) !~ /simulat/ && /(available|connected)/ {for(i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/ || $i ~ /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/) {print $i; exit}}')}"
 [[ -n "$DEVICE" ]] || { echo "Nema povezanog iPhone-a (postavi DEVICE=<id>)" >&2; exit 1; }
 
 ID="$(uuidgen)"; PF="$(uuidgen)"
