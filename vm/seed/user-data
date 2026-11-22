@@ -1,0 +1,29 @@
+#cloud-config
+hostname: ubuntu-vm
+fqdn: ubuntu-vm
+manage_etc_hosts: true
+users:
+  - default
+  - name: vahid
+    gecos: VirtualPC User
+    groups: [adm, sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: false
+    plain_text_passwd: virtualpc
+ssh_pwauth: true
+disable_root: true
+package_update: false
+package_upgrade: false
+packages: []
+write_files:
+  - path: /etc/ssh/sshd_config.d/60-virtualpc.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication yes
+      KbdInteractiveAuthentication yes
+runcmd:
+  - [systemctl, enable, --now, ssh]
+  - [systemctl, enable, --now, serial-getty@ttyAMA0.service]
+  - [sh, -c, 'grep -q console=ttyAMA0 /etc/default/grub.d/50-cloudimg-settings.cfg 2>/dev/null || (echo "GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT console=ttyAMA0\"" > /etc/default/grub.d/99-virtualpc-serial.cfg && update-grub)']
+final_message: "VIRTUALPC cloud-init finished after $UPTIME seconds"

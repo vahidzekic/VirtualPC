@@ -1,0 +1,9 @@
+// Clang module for the vpcqemu C layer.
+// Xcode: add the folder containing this file to SWIFT_INCLUDE_PATHS
+// (e.g. $(SRCROOT)/VirtualPC/Engine/VPCQemuC), then `import VPCQemuC`.
+// Alternative without a module: put `#include "vpcqemu.h"` into the
+// target's bridging header (SWIFT_OBJC_BRIDGING_HEADER).
+module VPCQemuC {
+    header "vpcqemu.h"
+    export *
+}
