@@ -6,12 +6,14 @@ struct VirtualPCApp: App {
     @StateObject private var engine = VMEngineManager()
 
     /// Za testiranje bez dodira (npr. `xcrun devicectl device process launch ... -- -autostart "Alpine"`):
-    /// pokreće VM sa tim imenom odmah po otvaranju aplikacije.
+    /// pokreće VM sa tim ID-jem ili imenom odmah po otvaranju aplikacije.
     @MainActor private func autostartIfRequested() {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-autostart"), i + 1 < args.count else { return }
-        let name = args[i + 1]
-        guard let vm = store.machines.first(where: { $0.name == name }) else { return }
+        let key = args[i + 1]
+        // ID ili ime; ako više VM-ova ima isto ime, uzima se najnoviji.
+        guard let vm = store.machines.first(where: { $0.id.uuidString == key.uppercased() })
+                ?? store.machines.last(where: { $0.name == key }) else { return }
         engine.start(vm, store: store)
     }
 

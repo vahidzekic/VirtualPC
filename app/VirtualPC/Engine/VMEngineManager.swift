@@ -68,9 +68,12 @@ final class VMEngineManager: ObservableObject {
     func vncSocket(for vm: VMConfiguration) -> URL { socketURL(vm, "v") }
 
     /// Unix socket putanje su ograničene na 104 bajta, a putanja do Documents je predugačka,
-    /// pa soketi idu u kratke fajlove u tmp/.
+    /// pa soketi idu u kratke fajlove u tmp/. iOS vraća tmp kao /private/var/mobile/..., što sa imenom
+    /// soketa daje tačno 104 bajta (bez mesta za NUL); /var je symlink na isto mesto i 8 bajtova kraći.
     private func socketURL(_ vm: VMConfiguration, _ kind: String) -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("\(vm.id.uuidString.prefix(8))-\(kind).sock")
+        var tmp = FileManager.default.temporaryDirectory.path
+        if tmp.hasPrefix("/private/var/") { tmp.removeFirst("/private".count) }
+        return URL(fileURLWithPath: tmp).appendingPathComponent("\(vm.id.uuidString.prefix(8))-\(kind).sock")
     }
 
     private func isFailed(_ vm: VMConfiguration) -> Bool {
@@ -81,7 +84,25 @@ final class VMEngineManager: ObservableObject {
         var out = consoleOutput[vm.id, default: ""] + text
         if out.count > Self.consoleLimit { out = String(out.suffix(Self.consoleLimit)) }
         consoleOutput[vm.id] = out
+        #if DEBUG
+        appendToLogFile(vm, text)
+        #endif
     }
+
+    #if DEBUG
+    /// Za testove bez dodira telefona: konzola se upisuje i u Documents/VMs/<id>/console.log
+    /// (čita se sa Mac-a preko `devicectl device copy from`).
+    private func appendToLogFile(_ vm: VMConfiguration, _ text: String) {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let url = docs.appendingPathComponent("VMs/\(vm.id.uuidString)/console.log")
+        guard let data = text.data(using: .utf8) else { return }
+        if let h = try? FileHandle(forWritingTo: url) {
+            h.seekToEndOfFile(); h.write(data); try? h.close()
+        } else {
+            try? data.write(to: url)
+        }
+    }
+    #endif
     private static let consoleLimit = 200_000
 
     // MARK: - Pravi QEMU

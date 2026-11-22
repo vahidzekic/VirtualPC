@@ -40,4 +40,4 @@ JSON
 xcrun devicectl device copy to --device "$DEVICE" --domain-type appDataContainer \
   --domain-identifier "$BUNDLE" --source "$WORK" --destination "Documents/VMs/$ID"
 echo "VM \"$NAME\" ($ID) je na telefonu. Pokreni:"
-echo "  xcrun devicectl device process launch --device $DEVICE --terminate-existing $BUNDLE -- -autostart \"$NAME\""
+echo "  xcrun devicectl device process launch --device $DEVICE --terminate-existing $BUNDLE -- -autostart $ID"

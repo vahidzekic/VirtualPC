@@ -12,6 +12,7 @@
 #   QEMU/Frameworks/*.dylib   install name -> @rpath
 #   QEMU/qemu/                share/qemu (BIOS-i, keymaps) -> -L <bundle>/qemu
 #   QEMU/edk2-aarch64-code.fd UEFI za ARM64 VM-ove
+# Zavisnosti kojih nema u <dist>/lib traže se u EXTRA_LIB_DIRS (dvotačkom odvojeni folderi).
 # Build faza "Embed QEMU" (project.yml) ih kopira u .app i potpisuje.
 set -euo pipefail
 [[ $# -ge 1 ]] || { echo "upotreba: $0 <dist> [<dist> ...]" >&2; exit 1; }
@@ -30,7 +31,15 @@ copy_with_deps() {   # $1 = putanja, $2 = ime u Frameworks/, $3 = lib/ folder
     depname="$(basename "$dep")"
     case "$dep" in /usr/lib/*|/System/*) continue ;; esac
     [[ "$depname" == libqemu-* ]] && continue
-    [[ -e "$lib/$depname" ]] && copy_with_deps "$lib/$depname" "$depname" "$lib"
+    if [[ -e "$lib/$depname" ]]; then
+      copy_with_deps "$lib/$depname" "$depname" "$lib"
+    else
+      # Zavisnost koje nema u dist/lib (npr. libvulkan.1.dylib za libvirglrenderer): traži u EXTRA_LIB_DIRS.
+      local d
+      for d in $(echo "${EXTRA_LIB_DIRS:-}" | tr ':' ' '); do
+        if [[ -e "$d/$depname" ]]; then copy_with_deps "$d/$depname" "$depname" "$d"; break; fi
+      done
+    fi
   done
   return 0
 }
@@ -63,6 +72,19 @@ for f in "$OUT"/Frameworks/*.dylib; do
     fi
   done
 done
+
+# Provera: svaka @rpath zavisnost mora biti u Frameworks/, inače dlopen pada ("Greška: kod -3").
+missing=""
+for f in "$OUT"/Frameworks/*.dylib; do
+  for dep in $(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep '^@rpath/' || true); do
+    [[ -e "$OUT/Frameworks/${dep#@rpath/}" ]] || missing="$missing ${dep#@rpath/}($(basename "$f"))"
+  done
+done
+if [[ -n "$missing" ]]; then
+  echo "GREŠKA: nedostaju zavisnosti:$missing" >&2
+  echo "Dodaj folder sa njima: EXTRA_LIB_DIRS=~/VirtualPC-qemu/qemu/UTM/sysroot-iOS-TCI-arm64/lib $0 $*" >&2
+  exit 1
+fi
 
 # ARM64 UEFI firmware u koren bundle-a.
 fw="$(ls "$OUT"/qemu/edk2-aarch64-code.fd "$OUT"/qemu/edk2-aarch64-code.fd.bz2 2>/dev/null | head -1 || true)"
