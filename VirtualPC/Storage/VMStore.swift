@@ -1,0 +1,55 @@
+import Foundation
+
+/// VM-ovi su folderi u Documents/VMs/<uuid>/ sa config.json, disk.qcow2 i ISO fajlom.
+@MainActor
+final class VMStore: ObservableObject {
+    @Published private(set) var machines: [VMConfiguration] = []
+
+    let root: URL = {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let url = docs.appendingPathComponent("VMs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }()
+
+    init() { reload() }
+
+    func folder(for vm: VMConfiguration) -> URL { root.appendingPathComponent(vm.id.uuidString, isDirectory: true) }
+    func diskURL(for vm: VMConfiguration) -> URL { folder(for: vm).appendingPathComponent(VMConfiguration.diskFileName) }
+    func isoURL(for vm: VMConfiguration) -> URL? { vm.isoFileName.map { folder(for: vm).appendingPathComponent($0) } }
+
+    func reload() {
+        let fm = FileManager.default
+        let dirs = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        machines = dirs.compactMap { dir in
+            guard let data = try? Data(contentsOf: dir.appendingPathComponent("config.json")) else { return nil }
+            return try? JSONDecoder().decode(VMConfiguration.self, from: data)
+        }.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    func create(_ vm: VMConfiguration, importingISO iso: URL?) throws {
+        var vm = vm
+        let dir = folder(for: vm)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if let iso {
+            let scoped = iso.startAccessingSecurityScopedResource()
+            defer { if scoped { iso.stopAccessingSecurityScopedResource() } }
+            let dest = dir.appendingPathComponent(iso.lastPathComponent)
+            try FileManager.default.copyItem(at: iso, to: dest)
+            vm.isoFileName = iso.lastPathComponent
+        }
+        try DiskImage.createQcow2(at: diskURL(for: vm), sizeGB: vm.diskSizeGB)
+        try save(vm)
+    }
+
+    func save(_ vm: VMConfiguration) throws {
+        let data = try JSONEncoder().encode(vm)
+        try data.write(to: folder(for: vm).appendingPathComponent("config.json"), options: .atomic)
+        reload()
+    }
+
+    func delete(_ vm: VMConfiguration) throws {
+        try FileManager.default.removeItem(at: folder(for: vm))
+        reload()
+    }
+}

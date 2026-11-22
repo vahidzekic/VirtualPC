@@ -1,0 +1,17 @@
+include: [project.yml]
+name: VirtualPCUI
+targets:
+  VirtualPCUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: VirtualPC}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vahidzekic.virtualpc.app.uitests
+        TEST_TARGET_NAME: VirtualPC
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  VirtualPCUI:
+    build: {targets: {VirtualPC: all, VirtualPCUITests: [test]}}
+    test: {targets: [VirtualPCUITests]}
