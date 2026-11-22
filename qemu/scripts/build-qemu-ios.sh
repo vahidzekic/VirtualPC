@@ -14,4 +14,5 @@ UTM_QEMU_PATCH="patches/$(basename "$(grep '^QEMU_SRC=' patches/sources | cut -d
 if ! grep -q "VirtualPC:" "$UTM_QEMU_PATCH"; then
   cat "$HERE"/patches/qemu-*.patch >> "$UTM_QEMU_PATCH"
 fi
-exec ./Scripts/build_dependencies.sh -p "$PLATFORM" -a arm64
+shift || true
+exec ./Scripts/build_dependencies.sh -p "$PLATFORM" -a arm64 "$@"
