@@ -1,0 +1,17 @@
+build/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+.DS_Store
+*.qcow2
+*.iso
+*.img
+*.fd
+*.dylib
+*.framework/
+*.zip
+*.png
+*.p8
+.env
+*.mobileprovision
