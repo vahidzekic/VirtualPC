@@ -1,0 +1,19 @@
+.DS_Store
+xcuserdata/
+*.xcodeproj/
+DerivedData/
+build/
+*.log
+*.ipa
+*.zip
+# QEMU build outputs (large, built locally)
+qemu/UTM/
+qemu/sysroot-*/
+qemu/out/
+*.dylib
+*.framework/
+# VM images / firmware
+*.qcow2
+*.img
+*.iso
+*.fd
