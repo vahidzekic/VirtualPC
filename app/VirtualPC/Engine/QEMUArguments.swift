@@ -22,7 +22,7 @@ struct QEMUArguments {
         var a = [vm.architecture.qemuSystem]
         if let dataDir { a += ["-L", dataDir.path] }
         // Bez JIT-a QEMU mora koristiti TCI interpreter (build sa --enable-tcg-interpreter).
-        a += ["-accel", useJIT ? "tcg,thread=multi,split-wx=on,tb-size=\(JITManager.regionSize / 1_048_576)" : "tcg,thread=single"]
+        a += ["-accel", useJIT ? "tcg,thread=multi,split-wx=on,tb-size=\(JITManager.regionSize / 1_048_576)" : "tcg,thread=multi,tb-size=256"]
         a += ["-m", "\(vm.memoryMB)"]
 
         if isLegacyPC {
