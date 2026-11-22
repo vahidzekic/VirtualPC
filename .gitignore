@@ -19,3 +19,4 @@ qemu/out/
 *.fd
 qemu/venv/
 qemu/brew*.log
+qemu/dist/
