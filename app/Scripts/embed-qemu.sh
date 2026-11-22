@@ -2,70 +2,75 @@
 # (kompatibilno sa macOS /bin/bash 3.2)
 # Pripremi QEMU za ugradnju u VirtualPC.app (pokreće se na Mac-u).
 #
-#   Scripts/embed-qemu.sh <sysroot>
+#   Scripts/embed-qemu.sh <dist> [<dist> ...]
+#   npr. Scripts/embed-qemu.sh ~/VirtualPC-qemu/qemu/dist/ios-tci-arm64 ~/VirtualPC-qemu/qemu/dist/ios-arm64
 #
-# <sysroot> je izlaz UTM build skripte, npr. ~/VirtualPC-qemu/UTM/sysroot-ios-tci-arm64
-# (sadrži lib/ i share/qemu/). Skripta kopira u app/QEMU/ (gitignored):
-#   QEMU/Frameworks/*.dylib   libqemu-*-softmmu.dylib + sve zavisnosti, install name -> @rpath
-#   QEMU/qemu/                share/qemu (BIOS, SeaBIOS, vgabios, keymaps) -> -L <bundle>/qemu
-#   QEMU/edk2-aarch64-code.fd UEFI firmware za ARM64 VM-ove
-# Build faza "Embed QEMU" u project.yml ih zatim kopira u .app i potpisuje.
+# Svaki <dist> ima lib/ (libqemu-*-softmmu.dylib + zavisnosti) i share/qemu. Varijanta se prepoznaje sama:
+#   ima simbol qemu_ios_set_jit_region -> JIT  -> Frameworks/libqemu-<arch>-softmmu.dylib
+#   nema ga                            -> TCI  -> Frameworks/libqemu-<arch>-softmmu-tci.dylib
+# Zavisnosti su iste za obe varijante i dele se. Rezultat ide u app/QEMU/ (gitignored):
+#   QEMU/Frameworks/*.dylib   install name -> @rpath
+#   QEMU/qemu/                share/qemu (BIOS-i, keymaps) -> -L <bundle>/qemu
+#   QEMU/edk2-aarch64-code.fd UEFI za ARM64 VM-ove
+# Build faza "Embed QEMU" (project.yml) ih kopira u .app i potpisuje.
 set -euo pipefail
-
-SYSROOT="${1:?upotreba: $0 <sysroot>}"
+[[ $# -ge 1 ]] || { echo "upotreba: $0 <dist> [<dist> ...]" >&2; exit 1; }
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$APP_DIR/QEMU"
-LIB="$SYSROOT/lib"
-
-ls "$LIB"/libqemu-*-softmmu.dylib >/dev/null 2>&1 || { echo "Nema libqemu-*-softmmu.dylib u $LIB" >&2; exit 1; }
-
-rm -rf "$OUT"
-mkdir -p "$OUT/Frameworks"
-
-# 1) Biblioteke: libqemu-* i rekurzivno sve zavisnosti iz sysroot-a.
-queue=("$LIB"/libqemu-*-softmmu.dylib)
+rm -rf "$OUT"; mkdir -p "$OUT/Frameworks"
 seen=" "
-while ((${#queue[@]})); do
-  f="${queue[0]}"; queue=("${queue[@]:1}")
-  name="$(basename "$f")"
-  case "$seen" in *" $name "*) continue ;; esac
+
+copy_with_deps() {   # $1 = putanja, $2 = ime u Frameworks/, $3 = lib/ folder
+  local f="$1" name="$2" lib="$3" dep depname
+  case "$seen" in *" $name "*) return ;; esac
   seen="$seen$name "
-  real="$(cd "$(dirname "$f")" && pwd -P)/$(basename "$(readlink "$f" || echo "$f")")"
-  [[ -f "$real" ]] || real="$f"
-  cp -L "$real" "$OUT/Frameworks/$name"
-  while read -r dep; do
+  cp -L "$f" "$OUT/Frameworks/$name"
+  chmod u+w "$OUT/Frameworks/$name"
+  for dep in $(otool -L "$f" | tail -n +2 | awk '{print $1}'); do
     depname="$(basename "$dep")"
-    case "$dep" in
-      /usr/lib/*|/System/*) ;;
-      *) if [[ -e "$LIB/$depname" ]]; then queue+=("$LIB/$depname"); fi ;;
-    esac
-  done < <(otool -L "$real" | tail -n +2 | awk '{print $1}')
+    case "$dep" in /usr/lib/*|/System/*) continue ;; esac
+    [[ "$depname" == libqemu-* ]] && continue
+    [[ -e "$lib/$depname" ]] && copy_with_deps "$lib/$depname" "$depname" "$lib"
+  done
+  return 0
+}
+
+for DIST in "$@"; do
+  LIB="$DIST/lib"
+  ls "$LIB"/libqemu-*-softmmu.dylib >/dev/null 2>&1 || { echo "Nema libqemu-*-softmmu.dylib u $LIB" >&2; exit 1; }
+  for q in "$LIB"/libqemu-*-softmmu.dylib; do
+    base="$(basename "$q" .dylib)"
+    if nm -gU "$q" 2>/dev/null | grep -q '_qemu_ios_set_jit_region$'; then
+      name="$base.dylib"; kind=JIT
+    else
+      name="$base-tci.dylib"; kind=TCI
+    fi
+    echo "  $kind  $(basename "$q") -> $name"
+    copy_with_deps "$q" "$name" "$LIB"
+  done
+  if [[ -d "$DIST/share/qemu" && ! -d "$OUT/qemu" ]]; then
+    cp -R "$DIST/share/qemu" "$OUT/qemu"
+  fi
 done
 
-# 2) Install name-ovi -> @rpath, da dyld nađe biblioteke u VirtualPC.app/Frameworks.
+# Install name-ovi -> @rpath/<ime u Frameworks/>, i reference na zavisnosti -> @rpath.
 for f in "$OUT"/Frameworks/*.dylib; do
-  chmod u+w "$f"
   install_name_tool -id "@rpath/$(basename "$f")" "$f" 2>/dev/null
-  while read -r dep; do
+  for dep in $(otool -L "$f" | tail -n +2 | awk '{print $1}'); do
     depname="$(basename "$dep")"
     if [[ -e "$OUT/Frameworks/$depname" && "$dep" != "@rpath/$depname" ]]; then
       install_name_tool -change "$dep" "@rpath/$depname" "$f" 2>/dev/null
     fi
-  done < <(otool -L "$f" | tail -n +2 | awk '{print $1}')
+  done
 done
 
-# 3) Podaci (BIOS-i) i ARM64 UEFI firmware.
-if [[ -d "$SYSROOT/share/qemu" ]]; then
-  cp -R "$SYSROOT/share/qemu" "$OUT/qemu"
-  fw="$OUT/qemu/edk2-aarch64-code.fd"
-  [[ -f "$fw" ]] || fw="$(ls "$SYSROOT"/share/qemu/edk2-aarch64-code.fd* 2>/dev/null | head -1 || true)"
-  if [[ -f "$fw" ]]; then
-    case "$fw" in
-      *.bz2) bunzip2 -c "$fw" > "$OUT/edk2-aarch64-code.fd" ;;
-      *) cp "$fw" "$OUT/edk2-aarch64-code.fd" ;;
-    esac
-  fi
-fi
+# ARM64 UEFI firmware u koren bundle-a.
+fw="$(ls "$OUT"/qemu/edk2-aarch64-code.fd "$OUT"/qemu/edk2-aarch64-code.fd.bz2 2>/dev/null | head -1 || true)"
+case "$fw" in
+  *.bz2) bunzip2 -c "$fw" > "$OUT/edk2-aarch64-code.fd" ;;
+  "") echo "UPOZORENJE: nema edk2-aarch64-code.fd, ARM64 VM-ovi neće bootovati" >&2 ;;
+  *) cp "$fw" "$OUT/edk2-aarch64-code.fd" ;;
+esac
 
 echo "Spremno u $OUT:"
 ls -1 "$OUT/Frameworks" | sed 's/^/  /'

@@ -21,11 +21,12 @@ final class VMEngineManager: ObservableObject {
         do { try store.ensureDisk(for: vm) } catch {
             append(vm, "[Ne mogu da napravim disk: \(error.localizedDescription)]\n")
         }
+        let variant = QEMURunner.variant(arch: vm.architecture.qemuArch, jitReady: jitAvailable)
         let args = QEMUArguments(
             vm: vm, disk: store.diskURL(for: vm), iso: store.isoURL(for: vm), seed: store.seedURL(for: vm),
             firmware: Bundle.main.url(forResource: "edk2-aarch64-code", withExtension: "fd"),
             dataDir: Bundle.main.url(forResource: "qemu", withExtension: nil),
-            useJIT: jitAvailable,
+            useJIT: variant?.jit ?? false,
             serialSocket: socketURL(vm, "s"),
             qmpSocket: socketURL(vm, "q"),
             vncSocket: vncSocket(for: vm))
@@ -36,7 +37,7 @@ final class VMEngineManager: ObservableObject {
         displays[vm.id] = display
 
         if QEMURunner.isAvailable(arch: vm.architecture.qemuArch) {
-            startReal(vm, args: args, display: display)
+            startReal(vm, args: args, variant: variant, display: display)
         } else {
             startSimulated(vm, display: display)
         }
@@ -89,13 +90,13 @@ final class VMEngineManager: ObservableObject {
     private var serials: [UUID: UnixSocketClient] = [:]
     private var serialDecoder: [UUID: SerialTextDecoder] = [:]
 
-    private func startReal(_ vm: VMConfiguration, args: QEMUArguments, display: VNCSession?) {
+    private func startReal(_ vm: VMConfiguration, args: QEMUArguments, variant: QEMURunner.Variant?, display: VNCSession?) {
         realRunning.insert(vm.id)
-        append(vm, jitAvailable ? "JIT aktivan.\n" : "JIT nije aktivan: QEMU radi kao interpreter (TCI), boot traje duže.\n")
+        append(vm, variant?.jit == true ? "JIT aktivan.\n" : "JIT nije aktivan: QEMU radi kao interpreter (TCI), boot traje duže.\n")
         let log: (String) -> Void = { [weak self] text in
             Task { @MainActor in self?.append(vm, text) }
         }
-        QEMURunner.shared.run(arguments: args.arguments, jitRegion: jit.region, log: log) { [weak self] exitCode in
+        QEMURunner.shared.run(arguments: args.arguments, variant: variant, jitRegion: jit.region, log: log) { [weak self] exitCode in
             Task { @MainActor in
                 guard let self else { return }
                 self.realRunning.remove(vm.id)

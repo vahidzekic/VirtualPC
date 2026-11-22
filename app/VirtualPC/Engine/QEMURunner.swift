@@ -10,21 +10,37 @@ final class QEMURunner {
     private(set) var hasRunThisLaunch = false
     private var qmp: UnixSocketClient?
 
-    /// Putanja do QEMU biblioteke za arhitekturu, ako je ugrađena u aplikaciju.
-    static func libraryPath(for arch: String) -> String? {
+    /// Ugrađena QEMU varijanta. Aplikacija nosi dve (Scripts/embed-qemu.sh):
+    ///   libqemu-<arch>-softmmu.dylib      JIT build (treba region od StikDebug-a, split-wx)
+    ///   libqemu-<arch>-softmmu-tci.dylib  TCI interpreter (radi bez JIT-a, sporije)
+    struct Variant { let path: String; let jit: Bool }
+
+    private static func path(_ name: String) -> String? {
         guard let dir = Bundle.main.privateFrameworksPath else { return nil }
-        let path = dir + "/libqemu-\(arch)-softmmu.dylib"
-        return FileManager.default.fileExists(atPath: path) ? path : nil
+        let p = dir + "/" + name
+        return FileManager.default.fileExists(atPath: p) ? p : nil
     }
 
-    static func isAvailable(arch: String) -> Bool { libraryPath(for: arch) != nil }
+    /// JIT build samo kad je JIT stvarno uključen; inače TCI. JIT build bez JIT-a bi pao na TXM uređajima.
+    static func variant(arch: String, jitReady: Bool) -> Variant? {
+        if jitReady, let p = path("libqemu-\(arch)-softmmu.dylib") { return Variant(path: p, jit: true) }
+        if let p = path("libqemu-\(arch)-softmmu-tci.dylib") { return Variant(path: p, jit: false) }
+        return nil
+    }
 
-    func run(arguments: [String], jitRegion: JITRegion?, log: @escaping (String) -> Void,
+    /// Ima li ikakvog pravog QEMU-a za arhitekturu (ako nema, radi simulacija).
+    static func isAvailable(arch: String) -> Bool {
+        path("libqemu-\(arch)-softmmu.dylib") != nil || path("libqemu-\(arch)-softmmu-tci.dylib") != nil
+    }
+
+    func run(arguments: [String], variant: Variant?, jitRegion: JITRegion?, log: @escaping (String) -> Void,
              completion: @escaping (Int32) -> Void) {
         let arch = arguments[0].replacingOccurrences(of: "qemu-system-", with: "")
-        guard let lib = Self.libraryPath(for: arch) else {
-            log("QEMU biblioteka za \(arch) nije u aplikaciji.\n"); completion(-1); return
+        guard let variant else {
+            log("Za \(arch) postoji samo JIT verzija QEMU-a, a JIT nije uključen. Uključi JIT (StikDebug) pa pokreni ponovo.\n")
+            completion(-1); return
         }
+        let lib = variant.path
         guard !hasRunThisLaunch else {
             log("QEMU je već radio u ovom pokretanju. Ugasi aplikaciju (prevuci nagore) i otvori je ponovo.\n")
             completion(-2); return
@@ -40,7 +56,7 @@ final class QEMURunner {
             }
             // JIT: QEMU dobija region koji je odobrio debugger (RX) i RW alias za upis (split W^X).
             // Bez regiona QEMU radi kao TCI interpreter (sporo, ali bez JIT-a).
-            if let r = jitRegion, let setSym = dlsym(handle, "qemu_ios_set_jit_region") {
+            if variant.jit, let r = jitRegion, let setSym = dlsym(handle, "qemu_ios_set_jit_region") {
                 typealias SetRegion = @convention(c) (UnsafeMutableRawPointer, UnsafeMutableRawPointer, Int) -> Void
                 unsafeBitCast(setSym, to: SetRegion.self)(r.rx, r.rw, r.size)
             }
