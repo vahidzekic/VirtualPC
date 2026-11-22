@@ -1,10 +1,21 @@
+diff -ruN a/system/qemu.symbols b/system/qemu.symbols
+--- a/system/qemu.symbols
++++ b/system/qemu.symbols
+@@ -2,6 +2,7 @@
+   qemu_init;
+   qemu_main_loop;
+   qemu_cleanup;
++  qemu_ios_set_jit_region;
+   bql_lock_impl;
+   bql_unlock;
+   g_assertion_message_expr;
+diff -ruN a/tcg/region.c b/tcg/region.c
 --- a/tcg/region.c
 +++ b/tcg/region.c
-@@ -658,13 +658,42 @@
-          "brk #0x69" :: "r" (addr), "r" (len) : "x0", "x1");
- }
- #endif
-+
+@@ -495,6 +495,24 @@
+   (DEFAULT_CODE_GEN_BUFFER_SIZE_1 < MAX_CODE_GEN_BUFFER_SIZE \
+    ? DEFAULT_CODE_GEN_BUFFER_SIZE_1 : MAX_CODE_GEN_BUFFER_SIZE)
+ 
 +/*
 + * VirtualPC: the host app may hand us a code buffer that a debugger already
 + * made executable (iOS 26+/TXM, StikDebug "brk #0xf00d" protocol), plus a
@@ -14,7 +25,7 @@
 +static void *vpc_jit_rx;
 +static void *vpc_jit_rw;
 +static size_t vpc_jit_size;
- 
++
 +__attribute__((visibility("default")))
 +void qemu_ios_set_jit_region(void *rx, void *rw, size_t size)
 +{
@@ -23,9 +34,10 @@
 +    vpc_jit_size = size;
 +}
 +
- static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
- {
-     kern_return_t ret;
+ #ifdef USE_STATIC_CODE_GEN_BUFFER
+ static uint8_t static_code_gen_buffer[DEFAULT_CODE_GEN_BUFFER_SIZE]
+     __attribute__((aligned(CODE_GEN_ALIGN)));
+@@ -665,6 +683,17 @@
      mach_vm_address_t buf_rw, buf_rx;
      vm_prot_t cur_prot, max_prot;
      int orig_prot = PROT_READ | PROT_WRITE;

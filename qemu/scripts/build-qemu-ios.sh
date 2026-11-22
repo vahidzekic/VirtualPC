@@ -11,8 +11,9 @@ export PATH="$HERE/venv/bin:$BREW/opt/bison/bin:$BREW/opt/flex/bin:$BREW/opt/get
 cd "$HERE/UTM"
 # Add VirtualPC's QEMU patches on top of UTM's (applied when QEMU is unpacked).
 UTM_QEMU_PATCH="patches/$(basename "$(grep '^QEMU_SRC=' patches/sources | cut -d'"' -f2)" | sed 's/\.tar\..*//').patch"
+# (audio patch is inactive while UTM passes --disable-coreaudio; not applied)
 if ! grep -q "VirtualPC:" "$UTM_QEMU_PATCH"; then
-  cat "$HERE"/patches/qemu-*.patch >> "$UTM_QEMU_PATCH"
+  cat "$HERE/patches/qemu-ios-jit-region.patch" "$HERE/patches/qemu-ios-cross-exe-wrapper.patch" >> "$UTM_QEMU_PATCH"
 fi
 shift || true
 exec ./Scripts/build_dependencies.sh -p "$PLATFORM" -a arm64 "$@"
