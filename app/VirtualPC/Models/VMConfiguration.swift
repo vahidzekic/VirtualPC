@@ -47,25 +47,32 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
     var hardware: VMHardwareProfile = .modern
     /// Pokreni sa CD-a (instalacija). Posle instalacije se isključuje da bi VM bootovao sa diska.
     var bootFromCD = true
+    /// Cloud image (npr. Ubuntu noble-server-cloudimg-arm64.img) u folderu VM-a. Disk je tada qcow2
+    /// overlay preko njega, velik diskSizeGB, pa nema instalacije: VM odmah bootuje.
+    var baseImageFileName: String?
+    /// cloud-init NoCloud seed (ISO sa labelom "cidata": korisnik, lozinka, SSH) u folderu VM-a.
+    var seedFileName: String?
     var createdAt = Date()
 
     static let diskFileName = "disk.qcow2"
 
     enum CodingKeys: String, CodingKey {
         case id, name, architecture, cpuCores, memoryMB, diskSizeGB, isoFileName, display,
-             portForwards, keepRunningInBackground, hardware, bootFromCD, createdAt
+             portForwards, keepRunningInBackground, hardware, bootFromCD, baseImageFileName, seedFileName, createdAt
     }
 
     init(id: UUID = UUID(), name: String, architecture: VMArchitecture = .aarch64, cpuCores: Int = 2,
          memoryMB: Int = 1024, diskSizeGB: Int = 8, isoFileName: String? = nil,
          display: VMDisplayMode = .serialConsole, portForwards: [PortForward] = [],
          keepRunningInBackground: Bool = true, hardware: VMHardwareProfile = .modern,
-         bootFromCD: Bool = true, createdAt: Date = Date()) {
+         bootFromCD: Bool = true, baseImageFileName: String? = nil, seedFileName: String? = nil,
+         createdAt: Date = Date()) {
         self.id = id; self.name = name; self.architecture = architecture; self.cpuCores = cpuCores
         self.memoryMB = memoryMB; self.diskSizeGB = diskSizeGB; self.isoFileName = isoFileName
         self.display = display; self.portForwards = portForwards
         self.keepRunningInBackground = keepRunningInBackground; self.hardware = hardware
         self.bootFromCD = bootFromCD; self.createdAt = createdAt
+        self.baseImageFileName = baseImageFileName; self.seedFileName = seedFileName
     }
 
     /// VM-ovi sačuvani pre dodavanja mreže nemaju nova polja, pa ih čitamo sa podrazumevanim vrednostima.
@@ -83,6 +90,8 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
                   keepRunningInBackground: try c.decodeIfPresent(Bool.self, forKey: .keepRunningInBackground) ?? true,
                   hardware: try c.decodeIfPresent(VMHardwareProfile.self, forKey: .hardware) ?? .modern,
                   bootFromCD: try c.decodeIfPresent(Bool.self, forKey: .bootFromCD) ?? true,
+                  baseImageFileName: try c.decodeIfPresent(String.self, forKey: .baseImageFileName),
+                  seedFileName: try c.decodeIfPresent(String.self, forKey: .seedFileName),
                   createdAt: try c.decode(Date.self, forKey: .createdAt))
     }
 

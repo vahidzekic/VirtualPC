@@ -1,4 +1,5 @@
 #!/bin/bash
+# (kompatibilno sa macOS /bin/bash 3.2)
 # Pripremi QEMU za ugradnju u VirtualPC.app (pokreće se na Mac-u).
 #
 #   Scripts/embed-qemu.sh <sysroot>
@@ -23,12 +24,12 @@ mkdir -p "$OUT/Frameworks"
 
 # 1) Biblioteke: libqemu-* i rekurzivno sve zavisnosti iz sysroot-a.
 queue=("$LIB"/libqemu-*-softmmu.dylib)
-declare -A seen
+seen=" "
 while ((${#queue[@]})); do
   f="${queue[0]}"; queue=("${queue[@]:1}")
   name="$(basename "$f")"
-  [[ -n "${seen[$name]:-}" ]] && continue
-  seen[$name]=1
+  case "$seen" in *" $name "*) continue ;; esac
+  seen="$seen$name "
   real="$(cd "$(dirname "$f")" && pwd -P)/$(basename "$(readlink "$f" || echo "$f")")"
   [[ -f "$real" ]] || real="$f"
   cp -L "$real" "$OUT/Frameworks/$name"

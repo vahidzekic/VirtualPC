@@ -3,7 +3,9 @@ import Foundation
 /// Pravi prazan qcow2 (v2) disk bez qemu-img: samo header + L1 tabela + refcount struktura.
 /// Fajl je mali (nekoliko stotina KB) i raste kako gost piše.
 enum DiskImage {
-    static func createQcow2(at url: URL, sizeGB: Int) throws {
+    /// `backingFile` (npr. Ubuntu cloud image u istom folderu) pravi overlay: gost vidi sadržaj
+    /// backing fajla, a disk je `sizeGB` velik (tako se cloud image "povećava" bez qemu-img-a).
+    static func createQcow2(at url: URL, sizeGB: Int, backingFile: String? = nil, backingFormat: String = "qcow2") throws {
         let clusterBits: UInt32 = 16
         let clusterSize = UInt64(1) << clusterBits           // 64 KiB
         let size = UInt64(sizeGB) * 1024 * 1024 * 1024
@@ -30,6 +32,20 @@ enum DiskImage {
         put(l1Offset, 40)
         put(refTableOffset, 48)
         put(UInt32(1), 56)           // refcount tabela zauzima 1 klaster
+
+        if let backing = backingFile {
+            // v2 header ima 72 bajta; posle njega header ekstenzija "backing format", pa ime backing fajla.
+            var off = 72
+            let fmt = Array(backingFormat.utf8)
+            put(UInt32(0xE2792ACA), off); put(UInt32(fmt.count), off + 4); off += 8
+            file.replaceSubrange(off..<off + fmt.count, with: fmt); off += (fmt.count + 7) / 8 * 8
+            put(UInt32(0), off); put(UInt32(0), off + 4); off += 8   // kraj ekstenzija
+            let name = Array(backing.utf8)
+            precondition(off + name.count < Int(clusterSize), "predugo ime backing fajla")
+            file.replaceSubrange(off..<off + name.count, with: name)
+            put(UInt64(off), 8)
+            put(UInt32(name.count), 16)
+        }
 
         put(refBlockOffset, Int(refTableOffset))
         for i in 0..<totalClusters { put(UInt16(1), Int(refBlockOffset + i * 2)) }

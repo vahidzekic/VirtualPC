@@ -18,8 +18,11 @@ final class VMEngineManager: ObservableObject {
     func start(_ vm: VMConfiguration, store: VMStore) {
         guard state(of: vm) == .stopped || isFailed(vm) else { return }
         states[vm.id] = .starting
+        do { try store.ensureDisk(for: vm) } catch {
+            append(vm, "[Ne mogu da napravim disk: \(error.localizedDescription)]\n")
+        }
         let args = QEMUArguments(
-            vm: vm, disk: store.diskURL(for: vm), iso: store.isoURL(for: vm),
+            vm: vm, disk: store.diskURL(for: vm), iso: store.isoURL(for: vm), seed: store.seedURL(for: vm),
             firmware: Bundle.main.url(forResource: "edk2-aarch64-code", withExtension: "fd"),
             dataDir: Bundle.main.url(forResource: "qemu", withExtension: nil),
             useJIT: jitAvailable,

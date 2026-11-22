@@ -5,6 +5,7 @@ struct QEMUArguments {
     let vm: VMConfiguration
     let disk: URL
     let iso: URL?
+    var seed: URL? = nil        // cloud-init NoCloud seed (ISO "cidata")
     let firmware: URL?          // npr. edk2-aarch64-code.fd iz bundle-a (samo ARM64)
     let dataDir: URL?           // QEMU share/ (SeaBIOS, VGA BIOS, option ROM-ovi za x86)
     let useJIT: Bool
@@ -68,6 +69,9 @@ struct QEMUArguments {
         if let iso {
             a += ["-drive", "if=none,id=cd0,media=cdrom,readonly=on,file=\(iso.path)",
                   "-device", "virtio-scsi-pci", "-device", "scsi-cd,drive=cd0,bootindex=\(bootsFromCD ? 0 : 1)"]
+        }
+        if let seed {
+            a += ["-drive", "if=virtio,format=raw,readonly=on,file=\(seed.path)"]
         }
         a += ["-netdev", netdev, "-device", "virtio-net-pci,netdev=net0"]
         if vm.display == .graphical {
