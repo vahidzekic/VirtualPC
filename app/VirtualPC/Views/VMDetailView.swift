@@ -41,13 +41,15 @@ struct VMDetailView: View {
                 }
                 .pickerStyle(.segmented)
                 if showConsole {
-                    ConsoleView(text: engine.consoleOutput[vm.id] ?? "")
+                    ConsoleView(text: engine.consoleOutput[vm.id] ?? "",
+                                onSend: engine.canType(vm) ? { engine.sendToConsole(vm, $0) } : nil)
                 } else {
                     VMDisplayView(session: display, onFullScreen: { fullScreen = true })
                         .fullScreenCover(isPresented: $fullScreen) { VMFullScreenDisplay(session: display) }
                 }
             } else {
-                ConsoleView(text: engine.consoleOutput[vm.id] ?? "")
+                ConsoleView(text: engine.consoleOutput[vm.id] ?? "",
+                            onSend: engine.canType(vm) ? { engine.sendToConsole(vm, $0) } : nil)
             }
         }
         .padding(wide ? 24 : 16)
@@ -56,20 +58,54 @@ struct VMDetailView: View {
     }
 }
 
-/// MVP: samo prikaz izlaza. Sledeći korak je unos preko serial.sock i grafički ekran preko VNC-a.
+/// Serijska konzola gosta: izlaz se sam pomera na dno, a ispod je polje za kucanje
+/// (Enter šalje red) i dugmad za tastere kojih nema na iOS tastaturi.
 struct ConsoleView: View {
     let text: String
+    var onSend: ((String) -> Void)? = nil
+    @State private var input = ""
+    @FocusState private var focused: Bool
+
     var body: some View {
-        ScrollView {
-            Text(text.isEmpty ? "Konzola je prazna." : text)
-                .font(.system(.footnote, design: .monospaced))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
+        VStack(spacing: 6) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Text(text.isEmpty ? "Konzola je prazna." : text)
+                        .font(.system(.footnote, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                    Color.clear.frame(height: 1).id("bottom")
+                }
+                .onChange(of: text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
+            }
+            .padding(8)
+            .background(.black.opacity(0.9))
+            .foregroundStyle(.green)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+
+            if let onSend {
+                HStack(spacing: 6) {
+                    TextField("Kucaj u konzolu…", text: $input)
+                        .font(.system(.callout, design: .monospaced))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textFieldStyle(.roundedBorder)
+                        .focused($focused)
+                        .submitLabel(.send)
+                        .onSubmit {
+                            onSend(input + "\r")
+                            input = ""
+                            focused = true
+                        }
+                    Button("↵") { onSend(input + "\r"); input = "" }
+                    Button("Tab") { onSend(input + "\t"); input = "" }
+                    Button("^C") { onSend("\u{03}") }
+                }
+                .buttonStyle(.bordered)
+                .font(.callout)
+            }
         }
-        .padding(8)
-        .background(.black.opacity(0.9))
-        .foregroundStyle(.green)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 

@@ -5,6 +5,8 @@ enum VMArchitecture: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     /// Ime se poklapa sa bibliotekom: libqemu-<rawValue>-softmmu.dylib.
     var qemuSystem: String { "qemu-system-\(rawValue)" }
+    /// Ime u libqemu-<arch>-softmmu.dylib.
+    var qemuArch: String { rawValue }
     var isX86: Bool { self != .aarch64 }
     var label: String {
         switch self {

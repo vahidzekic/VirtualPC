@@ -2,7 +2,7 @@ import Foundation
 
 /// Pokreće i zaustavlja VM-ove. Na iOS-u ne možemo da pravimo nove procese, pa se QEMU
 /// učitava kao dinamička biblioteka (dlopen) i vrti u posebnoj niti, kao u UTM-u.
-/// Bez WITH_QEMU flaga radi simulacija, da bi UI mogao da se razvija pre nego što je QEMU build spreman.
+/// Ako QEMU biblioteka nije ugrađena u aplikaciju (npr. simulator), radi simulacija, da bi UI mogao da se razvija.
 @MainActor
 final class VMEngineManager: ObservableObject {
     @Published private(set) var states: [UUID: VMState] = [:]
@@ -32,45 +32,32 @@ final class VMEngineManager: ObservableObject {
         let display: VNCSession? = vm.display == .graphical ? VNCSession() : nil
         displays[vm.id] = display
 
-        #if WITH_QEMU
-        QEMURunner.shared.run(arguments: args.arguments, jitRegion: jit.region) { [weak self] exitCode in
-            Task { @MainActor in
-                self?.displays[vm.id]?.disconnect()
-                self?.states[vm.id] = exitCode == 0 ? .stopped : .failed("kod \(exitCode)")
-                if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
-            }
+        if QEMURunner.isAvailable(arch: vm.architecture.qemuArch) {
+            startReal(vm, args: args, display: display)
+        } else {
+            startSimulated(vm, display: display)
         }
-        states[vm.id] = .running
-        // QEMU otvara VNC socket tokom qemu_init; klijent pokušava dok se ne poveže.
-        display?.connect(socket: args.vncSocket)
-        #else
-        display?.markUnavailable("Simulacija: QEMU još nije ugrađen")
-        Task {
-            try? await Task.sleep(for: .seconds(1))
-            states[vm.id] = .running
-            append(vm, jitAvailable ? "[sim] JIT aktivan\n" : "[sim] JIT nije aktivan, koristiće se interpreter\n")
-            append(vm, "[sim] QEMU još nije ugrađen (Scripts/build-qemu.sh)\n")
-            if let port = vm.sshHostPort {
-                append(vm, "[sim] SSH će biti na \(NetworkInfo.wifiIPv4() ?? "<IP telefona>"):\(port) → VM:22\n")
-            }
-        }
-        #endif
     }
 
     func stop(_ vm: VMConfiguration) {
         guard state(of: vm) == .running else { return }
         states[vm.id] = .stopping
-        #if WITH_QEMU
-        QEMURunner.shared.sendQMP(#"{"execute":"quit"}"#)
-        #else
-        Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            states[vm.id] = .stopped
-            displays[vm.id]?.disconnect()
-            append(vm, "[sim] VM zaustavljen\n")
-            if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
+        if realRunning.contains(vm.id) {
+            // Prvo ljubazno (ACPI gašenje), pa posle 20 s silom.
+            QEMURunner.shared.sendQMP("system_powerdown")
+            Task {
+                try? await Task.sleep(for: .seconds(20))
+                if state(of: vm) == .stopping { QEMURunner.shared.sendQMP("quit") }
+            }
+        } else {
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                states[vm.id] = .stopped
+                displays[vm.id]?.disconnect()
+                append(vm, "[sim] VM zaustavljen\n")
+                if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
+            }
         }
-        #endif
     }
 
     /// Grafički ekran VM-a (QEMU -vnc unix:...), na koji se kači VMDisplayView.
@@ -87,6 +74,70 @@ final class VMEngineManager: ObservableObject {
     }
 
     private func append(_ vm: VMConfiguration, _ text: String) {
-        consoleOutput[vm.id, default: ""] += text
+        var out = consoleOutput[vm.id, default: ""] + text
+        if out.count > Self.consoleLimit { out = String(out.suffix(Self.consoleLimit)) }
+        consoleOutput[vm.id] = out
+    }
+    private static let consoleLimit = 200_000
+
+    // MARK: - Pravi QEMU
+
+    private var realRunning: Set<UUID> = []
+    private var serials: [UUID: UnixSocketClient] = [:]
+    private var serialDecoder: [UUID: SerialTextDecoder] = [:]
+
+    private func startReal(_ vm: VMConfiguration, args: QEMUArguments, display: VNCSession?) {
+        realRunning.insert(vm.id)
+        append(vm, jitAvailable ? "JIT aktivan.\n" : "JIT nije aktivan: QEMU radi kao interpreter (TCI), boot traje duže.\n")
+        let log: (String) -> Void = { [weak self] text in
+            Task { @MainActor in self?.append(vm, text) }
+        }
+        QEMURunner.shared.run(arguments: args.arguments, jitRegion: jit.region, log: log) { [weak self] exitCode in
+            Task { @MainActor in
+                guard let self else { return }
+                self.realRunning.remove(vm.id)
+                self.serials[vm.id]?.disconnect()
+                self.serials[vm.id] = nil
+                self.displays[vm.id]?.disconnect()
+                self.append(vm, "\n[QEMU završio, kod \(exitCode)]\n")
+                self.states[vm.id] = exitCode == 0 ? .stopped : .failed("kod \(exitCode)")
+                if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
+            }
+        }
+        states[vm.id] = .running
+        QEMURunner.shared.connectQMP(socket: args.qmpSocket)
+        // Serijska konzola: QEMU šalje izlaz gosta (boot poruke, login) na soket, a mi kucamo nazad.
+        let serial = UnixSocketClient(path: args.serialSocket.path, label: "serial")
+        let decoder = SerialTextDecoder()
+        serialDecoder[vm.id] = decoder
+        serial.onData = { [weak self] data in
+            let text = decoder.decode(data)
+            guard !text.isEmpty else { return }
+            Task { @MainActor in self?.append(vm, text) }
+        }
+        serial.connect(timeout: 120)
+        serials[vm.id] = serial
+        // QEMU otvara VNC socket tokom qemu_init; klijent pokušava dok se ne poveže.
+        display?.connect(socket: args.vncSocket)
+    }
+
+    /// Tekst sa tastature u serijsku konzolu gosta (Enter = "\r").
+    func sendToConsole(_ vm: VMConfiguration, _ text: String) {
+        serials[vm.id]?.send(text)
+    }
+
+    func canType(_ vm: VMConfiguration) -> Bool { realRunning.contains(vm.id) }
+
+    private func startSimulated(_ vm: VMConfiguration, display: VNCSession?) {
+        display?.markUnavailable("Simulacija: QEMU još nije ugrađen")
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            states[vm.id] = .running
+            append(vm, jitAvailable ? "[sim] JIT aktivan\n" : "[sim] JIT nije aktivan, koristiće se interpreter\n")
+            append(vm, "[sim] QEMU još nije ugrađen u ovaj build (app/Scripts/embed-qemu.sh)\n")
+            if let port = vm.sshHostPort {
+                append(vm, "[sim] SSH će biti na \(NetworkInfo.wifiIPv4() ?? "<IP telefona>"):\(port) → VM:22\n")
+            }
+        }
     }
 }

@@ -33,8 +33,10 @@ struct QEMUArguments {
         a += ["-chardev", "socket,id=ser0,path=\(serialSocket.path),server=on,wait=off",
               "-serial", "chardev:ser0"]
         a += ["-qmp", "unix:\(qmpSocket.path),server=on,wait=off"]
+        // Bez stdio: na iOS-u QEMU nema terminal, pa monitor gasimo, a konzola ide samo kroz soket.
+        a += ["-monitor", "none", "-parallel", "none"]
         if vm.display == .serialConsole {
-            a += ["-nographic"]
+            a += ["-display", "none"]
         } else {
             // Zvuk ide kroz VNC (QEMU audio proširenje) do VNCAudioPlayer-a, pa radi i bez iOS audio backend-a.
             a += ["-display", "none", "-vnc", "unix:\(vncSocket.path)" + (hasSound ? ",audiodev=snd0" : "")]
@@ -44,7 +46,7 @@ struct QEMUArguments {
 
     /// hostfwd sluša na svim adresama telefona, pa je VM dostupan sa Mac-a na istoj Wi-Fi mreži.
     private var netdev: String {
-        "user,id=net0" + vm.portForwards.map { ",hostfwd=tcp::\($0.hostPort)-:\($0.guestPort)" }.joined()
+        "user,id=net0" + vm.portForwards.map { ",hostfwd=tcp:0.0.0.0:\($0.hostPort)-:\($0.guestPort)" }.joined()
     }
 
     private var isLegacyPC: Bool { vm.architecture.isX86 && vm.hardware == .legacyPC }
@@ -56,7 +58,7 @@ struct QEMUArguments {
     private var modern: [String] {
         var a: [String] = []
         switch vm.architecture {
-        case .aarch64: a += ["-M", "virt", "-cpu", "max"]
+        case .aarch64: a += ["-M", "virt,highmem=off", "-cpu", "max"]
         case .x86_64, .i386: a += ["-M", "q35", "-cpu", "max"]
         }
         a += ["-smp", "\(vm.cpuCores)"]

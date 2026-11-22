@@ -15,3 +15,4 @@ xcuserdata/
 *.p8
 .env
 *.mobileprovision
+QEMU/

@@ -37,5 +37,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.vahidzekic.virtualpc.app
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_OBJC_BRIDGING_HEADER: VirtualPC/JIT/VirtualPC-Bridging-Header.h
-        # Kad qemu/ isporuči libqemu-*.dylib u Frameworks/, uključi pravi QEMU:
-        # SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WITH_QEMU"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    postBuildScripts:
+      - name: Embed QEMU
+        script: "\"$SRCROOT/Scripts/embed-qemu-buildphase.sh\""
+        basedOnDependencyAnalysis: false

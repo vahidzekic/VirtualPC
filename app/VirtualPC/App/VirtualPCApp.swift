@@ -5,6 +5,16 @@ struct VirtualPCApp: App {
     @StateObject private var store = VMStore()
     @StateObject private var engine = VMEngineManager()
 
+    /// Za testiranje bez dodira (npr. `xcrun devicectl device process launch ... -- -autostart "Alpine"`):
+    /// pokreće VM sa tim imenom odmah po otvaranju aplikacije.
+    @MainActor private func autostartIfRequested() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-autostart"), i + 1 < args.count else { return }
+        let name = args[i + 1]
+        guard let vm = store.machines.first(where: { $0.name == name }) else { return }
+        engine.start(vm, store: store)
+    }
+
     var body: some Scene {
         WindowGroup {
             AdaptiveRoot {
@@ -12,6 +22,7 @@ struct VirtualPCApp: App {
             }
             .environmentObject(store)
             .environmentObject(engine)
+            .task { autostartIfRequested() }
         }
     }
 }
