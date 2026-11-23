@@ -96,7 +96,7 @@ enum VirtualBoxFormat {
         var hardDisks: [String] = []
         for item in system.child("VirtualHardwareSection")?.all("Item") ?? [] {
             let type = item.child("ResourceType")?.trimmed
-            let qty = item.child("VirtualQuantity")?.trimmed.flatMap(UInt64.init)
+            let qty = (item.child("VirtualQuantity")?.trimmed).flatMap(UInt64.init)
             switch type {
             case "3": if let q = qty { m.cpus = Int(q) }
             case "4":

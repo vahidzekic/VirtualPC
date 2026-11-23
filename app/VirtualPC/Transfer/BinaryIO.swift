@@ -99,25 +99,29 @@ final class OutputFile {
 extension Data {
     func le<T: FixedWidthInteger>(_ type: T.Type, _ offset: Int) -> T {
         var v: T = 0
-        withUnsafeMutableBytes(of: &v) { dst in
-            let start = self.startIndex + offset
-            dst.copyBytes(from: self[start..<start + MemoryLayout<T>.size])
+        let start = self.startIndex + offset
+        let src = self[start..<start + MemoryLayout<T>.size]
+        Swift.withUnsafeMutableBytes(of: &v) { (dst: UnsafeMutableRawBufferPointer) in
+            dst.copyBytes(from: src)
         }
         return T(littleEndian: v)
     }
     func be<T: FixedWidthInteger>(_ type: T.Type, _ offset: Int) -> T {
         var v: T = 0
-        withUnsafeMutableBytes(of: &v) { dst in
-            let start = self.startIndex + offset
-            dst.copyBytes(from: self[start..<start + MemoryLayout<T>.size])
+        let start = self.startIndex + offset
+        let src = self[start..<start + MemoryLayout<T>.size]
+        Swift.withUnsafeMutableBytes(of: &v) { (dst: UnsafeMutableRawBufferPointer) in
+            dst.copyBytes(from: src)
         }
         return T(bigEndian: v)
     }
     mutating func putLE<T: FixedWidthInteger>(_ v: T, _ offset: Int) {
-        withUnsafeBytes(of: v.littleEndian) { replaceSubrange(startIndex + offset..<startIndex + offset + MemoryLayout<T>.size, with: $0) }
+        let bytes = Swift.withUnsafeBytes(of: v.littleEndian) { [UInt8]($0) }
+        replaceSubrange(startIndex + offset..<startIndex + offset + bytes.count, with: bytes)
     }
     mutating func putBE<T: FixedWidthInteger>(_ v: T, _ offset: Int) {
-        withUnsafeBytes(of: v.bigEndian) { replaceSubrange(startIndex + offset..<startIndex + offset + MemoryLayout<T>.size, with: $0) }
+        let bytes = Swift.withUnsafeBytes(of: v.bigEndian) { [UInt8]($0) }
+        replaceSubrange(startIndex + offset..<startIndex + offset + bytes.count, with: bytes)
     }
     mutating func putBytes(_ bytes: [UInt8], _ offset: Int) {
         replaceSubrange(startIndex + offset..<startIndex + offset + bytes.count, with: bytes)
