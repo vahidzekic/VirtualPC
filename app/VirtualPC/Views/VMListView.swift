@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Uzak ekran: lista pa detalji. Širok ekran (otvoren sklopivi iPhone, iPad, landscape): lista levo, VM desno.
+/// Prilagodljiv raspored: na uskom ekranu (sklopljen telefon) lista pa detalji,
+/// na širokom ekranu (otvoren sklopivi iPhone, iPad, landscape) lista levo i VM desno.
 struct VMListView: View {
     @EnvironmentObject var store: VMStore
     @EnvironmentObject var engine: VMEngineManager
@@ -12,9 +13,7 @@ struct VMListView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $selection) {
                 Section {
-                    Label(engine.jitAvailable ? "JIT aktivan" : "JIT nije aktivan (sporo)",
-                          systemImage: engine.jitAvailable ? "bolt.fill" : "tortoise.fill")
-                        .foregroundStyle(engine.jitAvailable ? Color.green : Color.orange)
+                    JITRow(jit: engine.jit)
                 }
                 Section("Virtuelne mašine") {
                     if store.machines.isEmpty {
@@ -55,6 +54,39 @@ private struct VMRow: View {
                 Text("\(vm.architecture.rawValue) · \(vm.cpuCores) CPU · \(vm.memoryMB) MB · \(state.label)")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/// Status JIT-a i dugme koje otvara StikDebug (iOS 27: JIT samo preko spoljnog debuggera).
+private struct JITRow: View {
+    @ObservedObject var jit: JITManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(jit.state.label, systemImage: icon)
+                .foregroundStyle(color)
+            if !jit.isReady {
+                Button(jit.state == .waitingForDebugger ? "Čekam StikDebug…" : "Uključi JIT") { jit.enable() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(jit.state == .waitingForDebugger || jit.state == .preparing)
+            }
+        }
+    }
+
+    private var icon: String {
+        switch jit.state {
+        case .ready: "bolt.fill"
+        case .failed: "exclamationmark.triangle.fill"
+        case .waitingForDebugger, .preparing: "hourglass"
+        case .off: "tortoise.fill"
+        }
+    }
+    private var color: Color {
+        switch jit.state {
+        case .ready: .green
+        case .failed: .red
+        default: .orange
         }
     }
 }

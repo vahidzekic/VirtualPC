@@ -1,6 +1,6 @@
 import Foundation
 
-/// VM-ovi su folderi u Documents/VMs/<uuid>/ sa config.json, disk.qcow2 i ISO fajlom.
+/// Čuva VM-ove kao foldere u Documents/VMs/<uuid>/ sa config.json, disk.qcow2 i ISO fajlom.
 @MainActor
 final class VMStore: ObservableObject {
     @Published private(set) var machines: [VMConfiguration] = []
@@ -17,6 +17,18 @@ final class VMStore: ObservableObject {
     func folder(for vm: VMConfiguration) -> URL { root.appendingPathComponent(vm.id.uuidString, isDirectory: true) }
     func diskURL(for vm: VMConfiguration) -> URL { folder(for: vm).appendingPathComponent(VMConfiguration.diskFileName) }
     func isoURL(for vm: VMConfiguration) -> URL? { vm.isoFileName.map { folder(for: vm).appendingPathComponent($0) } }
+    func seedURL(for vm: VMConfiguration) -> URL? {
+        vm.seedFileName.map { folder(for: vm).appendingPathComponent($0) }
+            .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+    }
+
+    /// Napravi disk ako ne postoji (npr. VM folder iskopiran sa Mac-a samo sa config.json + cloud image).
+    /// Sa cloud image-om disk je overlay: backing fajl je relativno ime u istom folderu.
+    func ensureDisk(for vm: VMConfiguration) throws {
+        let disk = diskURL(for: vm)
+        guard !FileManager.default.fileExists(atPath: disk.path) else { return }
+        try DiskImage.createQcow2(at: disk, sizeGB: vm.diskSizeGB, backingFile: vm.baseImageFileName)
+    }
 
     func reload() {
         let fm = FileManager.default
@@ -38,8 +50,8 @@ final class VMStore: ObservableObject {
             try FileManager.default.copyItem(at: iso, to: dest)
             vm.isoFileName = iso.lastPathComponent
         }
-        try DiskImage.createQcow2(at: diskURL(for: vm), sizeGB: vm.diskSizeGB)
         try save(vm)
+        try ensureDisk(for: vm)
     }
 
     func save(_ vm: VMConfiguration) throws {

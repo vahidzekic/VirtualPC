@@ -1,6 +1,7 @@
 import Foundation
 
-/// JIT na iOS-u radi samo kad je proces debugovan (CS_DEBUGGED).
+/// Provera da li je JIT dostupan. Na iOS-u JIT radi samo kad je proces "debugovan"
+/// (StikDebug, Xcode, SideStore), što se vidi kao CS_DEBUGGED zastavica.
 enum JITStatus {
     private static let CS_DEBUGGED: UInt32 = 0x1000_0000
 
