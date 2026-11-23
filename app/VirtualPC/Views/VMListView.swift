@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Prilagodljiv raspored: na uskom ekranu (sklopljen telefon) lista pa detalji,
 /// na širokom ekranu (otvoren sklopivi iPhone, iPad, landscape) lista levo i VM desno.
@@ -6,7 +7,9 @@ struct VMListView: View {
     @EnvironmentObject var store: VMStore
     @EnvironmentObject var engine: VMEngineManager
     @State private var selection: VMConfiguration.ID?
+    @EnvironmentObject var transfer: TransferCenter
     @State private var showCreate = false
+    @State private var showImport = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
@@ -19,17 +22,30 @@ struct VMListView: View {
                 }
                 Section("Virtuelne mašine") {
                     if store.machines.isEmpty {
-                        Text("Nema VM-ova. Dodaj prvi sa +.").foregroundStyle(.secondary)
+                        Text("Nema VM-ova. Dodaj prvi sa +, ili ga uvezi (dugi pritisak na +).").foregroundStyle(.secondary)
                     }
                     ForEach(store.machines) { vm in
                         VMRow(vm: vm, state: engine.state(of: vm)).tag(vm.id)
+                            .contextMenu { ExportMenuItems(vm: vm) }
                     }
                     .onDelete { idx in idx.map { store.machines[$0] }.forEach { try? store.delete($0) } }
                 }
             }
             .navigationTitle("VirtualPC")
             .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
-            .toolbar { Button { showCreate = true } label: { Image(systemName: "plus") } }
+            .toolbar {
+                Menu {
+                    Button { showCreate = true } label: { Label("Nova VM", systemImage: "plus") }
+                    Button { showImport = true } label: {
+                        Label("Uvezi (VirtualPC, VirtualBox…)", systemImage: "square.and.arrow.down")
+                    }
+                } label: {
+                    Image(systemName: "plus")
+                } primaryAction: {
+                    showCreate = true
+                }
+                .accessibilityIdentifier("addMenu")
+            }
         } detail: {
             if let vm = store.machines.first(where: { $0.id == selection }) {
                 VMDetailView(vm: vm)
@@ -41,6 +57,14 @@ struct VMListView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .sheet(isPresented: $showCreate) { CreateVMView() }
+        // Više fajlova ili ceo folder: .ovf/.vbox + diskovi, ili VirtualBox folder VM-a.
+        .fileImporter(isPresented: $showImport, allowedContentTypes: UTType.vmImportTypes,
+                      allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { transfer.analyze(urls) }
+        }
+        .onChange(of: transfer.lastImported) { _, vm in
+            if let vm { selection = vm.id }
+        }
     }
 }
 

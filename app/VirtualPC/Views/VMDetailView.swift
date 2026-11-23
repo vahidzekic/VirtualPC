@@ -55,6 +55,14 @@ struct VMDetailView: View {
         .padding(wide ? 24 : 16)
         .navigationTitle(vm.name)
         .navigationBarTitleDisplayMode(wide ? .large : .inline)
+        .toolbar {
+            Menu {
+                ExportMenuItems(vm: vm)
+            } label: {
+                Label("Izvezi", systemImage: "square.and.arrow.up")
+            }
+            .accessibilityIdentifier("exportMenu")
+        }
     }
 }
 

@@ -4,6 +4,7 @@ import SwiftUI
 struct VirtualPCApp: App {
     @StateObject private var store = VMStore()
     @StateObject private var engine = VMEngineManager()
+    @StateObject private var transfer = TransferCenter()
 
     /// Za testiranje bez dodira (npr. `xcrun devicectl device process launch ... -- -autostart "Alpine"`):
     /// pokreće VM sa tim ID-jem ili imenom odmah po otvaranju aplikacije.
@@ -22,9 +23,14 @@ struct VirtualPCApp: App {
             AdaptiveRoot {
                 VMListView()
             }
+            // Modifikator čita TransferCenter iz okruženja, pa environmentObject mora biti spolja.
+            .modifier(TransferPresentation())
             .environmentObject(store)
             .environmentObject(engine)
+            .environmentObject(transfer)
             .task { autostartIfRequested() }
+            // "Otvori u VirtualPC" iz Files-a, AirDrop-a ili Mail-a (.vpcvm, .ova, .vdi...).
+            .onOpenURL { url in transfer.analyze([url]) }
         }
     }
 }
