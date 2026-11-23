@@ -27,6 +27,8 @@ struct QEMUArguments {
 
         if isLegacyPC {
             a += legacyPC
+        } else if isWindowsXP {
+            a += windowsXP
         } else {
             a += modern
         }
@@ -51,7 +53,8 @@ struct QEMUArguments {
     }
 
     private var isLegacyPC: Bool { vm.architecture.isX86 && vm.hardware == .legacyPC }
-    private var hasSound: Bool { isLegacyPC }
+    private var isWindowsXP: Bool { vm.architecture.isX86 && vm.hardware == .windowsXP }
+    private var hasSound: Bool { isLegacyPC || isWindowsXP }
 
     private var bootsFromCD: Bool { iso != nil && vm.bootFromCD }
 
@@ -87,16 +90,38 @@ struct QEMUArguments {
     private var legacyPC: [String] {
         var a = ["-M", "pc", "-cpu", vm.architecture == .i386 ? "pentium2" : "qemu64"]
         a += ["-smp", "1"]                          // Win9x ne koristi više jezgara
-        a += ["-rtc", "base=localtime"]             // Windows očekuje lokalno vreme u CMOS satu
+        a += ideDisks
+        a += ["-netdev", netdev, "-device", "ne2k_pci,netdev=net0"]
+        a += ["-vga", "cirrus"]
+        // Zvuk: SB16 na standardnim portovima (IRQ 5, DMA 1/5) da ga Win98 sam pronađe.
+        a += ["-audiodev", "\(Self.audioDriver),id=snd0", "-device", "sb16,audiodev=snd0"]
+        return a
+    }
+
+    /// Windows 2000/XP: isti i440FX, ali sa uređajima za koje XP ima ugrađene drajvere.
+    /// - IDE (XP nema AHCI/SATA drajver bez F6 diskete)
+    /// - Cirrus Logic 5446 (do 1024x768; "std" VGA bi u XP-u ostao na 640x480 sa 16 boja)
+    /// - Realtek RTL8139 mreža i Intel 82801AA AC'97 zvuk
+    /// - USB tablet: apsolutni pokazivač, kursor ide tačno tamo gde je prst (XP ga podržava kao HID)
+    private var windowsXP: [String] {
+        var a = ["-M", "pc", "-cpu", vm.architecture == .i386 ? "pentium3" : "qemu64"]
+        a += ["-smp", "\(max(1, vm.cpuCores))"]
+        a += ideDisks
+        a += ["-netdev", netdev, "-device", "rtl8139,netdev=net0"]
+        a += ["-vga", "cirrus"]
+        a += ["-usb", "-device", "usb-tablet"]
+        a += ["-audiodev", "\(Self.audioDriver),id=snd0", "-device", "AC97,audiodev=snd0"]
+        return a
+    }
+
+    /// Disk kao IDE primary master, CD kao secondary master (D:), sat po lokalnom vremenu.
+    private var ideDisks: [String] {
+        var a = ["-rtc", "base=localtime"]          // Windows očekuje lokalno vreme u CMOS satu
         a += ["-drive", "file=\(disk.path),format=qcow2,if=ide,index=0,media=disk"]
         if let iso {
             a += ["-drive", "file=\(iso.path),if=ide,index=2,media=cdrom,readonly=on"]
         }
         a += ["-boot", bootsFromCD ? "order=dc" : "order=c"]
-        a += ["-netdev", netdev, "-device", "ne2k_pci,netdev=net0"]
-        a += ["-vga", "cirrus"]
-        // Zvuk: SB16 na standardnim portovima (IRQ 5, DMA 1/5) da ga Win98 sam pronađe.
-        a += ["-audiodev", "\(Self.audioDriver),id=snd0", "-device", "sb16,audiodev=snd0"]
         return a
     }
 }
