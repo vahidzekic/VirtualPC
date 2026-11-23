@@ -13,7 +13,9 @@ struct VMListView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $selection) {
                 Section {
+                    #if !NO_JIT
                     JITRow(jit: engine.jit)
+                    #endif
                 }
                 Section("Virtuelne mašine") {
                     if store.machines.isEmpty {

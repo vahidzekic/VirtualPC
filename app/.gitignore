@@ -16,3 +16,8 @@ xcuserdata/
 .env
 *.mobileprovision
 QEMU/
+
+# App asset catalog PNGs (icons, launch logo) must be committed
+!VirtualPC/Assets.xcassets/**/*.png
+# TestFlight QEMU embed dir (built locally)
+QEMU-TCI/

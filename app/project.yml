@@ -9,6 +9,8 @@ settings:
     DEVELOPMENT_TEAM: "MW256GPMA4"
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   VirtualPC:
     type: application
@@ -18,6 +20,10 @@ targets:
       path: VirtualPC/Info.plist
       properties:
         CFBundleDisplayName: VirtualPC
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.developer-tools
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageName: LaunchLogo
@@ -42,6 +48,15 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_OBJC_BRIDGING_HEADER: VirtualPC/JIT/VirtualPC-Bridging-Header.h
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+        QEMU_EMBED_DIR: QEMU
+      configs:
+        # Release = TestFlight/App Store: bez JIT-a (samo TCI QEMU iz app/QEMU-TCI), bez StikDebug
+        # brk mosta, bez get-task-allow. Debug ostaje JIT + TCI za razvoj.
+        Release:
+          QEMU_EMBED_DIR: QEMU-TCI
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) NO_JIT"
+          EXCLUDED_SOURCE_FILE_NAMES: "JITBridge.S JITBridge.c"
+          CODE_SIGN_STYLE: Automatic
     postBuildScripts:
       - name: Embed QEMU
         script: "\"$SRCROOT/Scripts/embed-qemu-buildphase.sh\""
