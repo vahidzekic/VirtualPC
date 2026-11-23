@@ -15,10 +15,14 @@ final class QEMURunner {
     ///   libqemu-<arch>-softmmu-tci.dylib  TCI interpreter (radi bez JIT-a, sporije)
     struct Variant { let path: String; let jit: Bool }
 
+    /// Build faza pakuje svaki dylib kao framework (App Store ne prima gole dylib-ove):
+    /// Frameworks/<ime>.framework/<ime>. Stari raspored (Frameworks/<ime>.dylib) i dalje radi.
     private static func path(_ name: String) -> String? {
         guard let dir = Bundle.main.privateFrameworksPath else { return nil }
-        let p = dir + "/" + name
-        return FileManager.default.fileExists(atPath: p) ? p : nil
+        let base = (name as NSString).deletingPathExtension
+        for p in [dir + "/\(base).framework/\(base)", dir + "/" + name]
+        where FileManager.default.fileExists(atPath: p) { return p }
+        return nil
     }
 
     /// JIT build samo kad je JIT stvarno uključen; inače TCI. JIT build bez JIT-a bi pao na TXM uređajima.

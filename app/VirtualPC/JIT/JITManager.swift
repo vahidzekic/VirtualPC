@@ -50,7 +50,9 @@ final class JITManager: ObservableObject {
     /// Tap na "Uključi JIT": otvori StikDebug, pa čekaj da se zakači.
     func enable() {
         guard !isReady else { return }
-        #if targetEnvironment(simulator)
+        #if NO_JIT
+        state = .failed("JIT nije dostupan u TestFlight verziji")
+        #elseif targetEnvironment(simulator)
         state = .failed("JIT ne radi u simulatoru")
         #else
         if JITStatus.isAvailable { Task { await prepare() }; return }
@@ -78,7 +80,7 @@ final class JITManager: ObservableObject {
         state = .preparing
         let size = Self.regionSize
         let result: Result<JITRegion, JITError> = await Task.detached(priority: .userInitiated) {
-            #if arch(arm64) && !targetEnvironment(simulator)
+            #if arch(arm64) && !targetEnvironment(simulator) && !NO_JIT
             var rx: UnsafeMutableRawPointer?
             for _ in 0..<3 {
                 let p = JIT26PrepareRegion(nil, size)

@@ -4,6 +4,7 @@
 #
 #   Scripts/embed-qemu.sh <dist> [<dist> ...]
 #   npr. Scripts/embed-qemu.sh ~/VirtualPC-qemu/qemu/dist/ios-tci-arm64 ~/VirtualPC-qemu/qemu/dist/ios-arm64
+#   TestFlight (Release, bez JIT-a): QEMU_OUT="$PWD/QEMU-TCI" Scripts/embed-qemu.sh ~/VirtualPC-qemu/qemu/dist/ios-tci-arm64
 #
 # Svaki <dist> ima lib/ (libqemu-*-softmmu.dylib + zavisnosti) i share/qemu. Varijanta se prepoznaje sama:
 #   ima simbol qemu_ios_set_jit_region -> JIT  -> Frameworks/libqemu-<arch>-softmmu.dylib
@@ -17,7 +18,7 @@
 set -euo pipefail
 [[ $# -ge 1 ]] || { echo "upotreba: $0 <dist> [<dist> ...]" >&2; exit 1; }
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$APP_DIR/QEMU"
+OUT="${QEMU_OUT:-$APP_DIR/QEMU}"   # TestFlight: QEMU_OUT=app/QEMU-TCI, samo TCI dist
 rm -rf "$OUT"; mkdir -p "$OUT/Frameworks"
 seen=" "
 
