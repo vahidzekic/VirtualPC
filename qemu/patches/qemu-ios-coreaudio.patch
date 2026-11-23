@@ -1,0 +1,297 @@
+diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
+--- a/audio/coreaudio-ios.m
++++ b/audio/coreaudio-ios.m
+@@ -0,0 +1,252 @@
++/*
++ * QEMU CoreAudio driver for iOS (AudioUnit RemoteIO output)
++ *
++ * The macOS coreaudio driver talks to the AudioObject HAL, which does not
++ * exist on iOS. This driver keeps the same "coreaudio" audiodev name and
++ * options, but plays through a RemoteIO AudioUnit instead.
++ *
++ * The host app is expected to configure and activate its AVAudioSession
++ * (e.g. category Playback) before starting the VM.
++ *
++ * This work is licensed under the terms of the GNU GPL, version 2 or later.
++ * See the COPYING file in the top-level directory.
++ */
++
++#include "qemu/osdep.h"
++#include <TargetConditionals.h>
++#if TARGET_OS_IPHONE
++#include <AudioToolbox/AudioToolbox.h>
++#include <pthread.h>
++
++#include "qemu/module.h"
++#include "audio.h"
++
++#define AUDIO_CAP "coreaudio"
++#include "audio_int.h"
++
++typedef struct coreaudioVoiceOut {
++    HWVoiceOut hw;
++    pthread_mutex_t buf_mutex;
++    AudioComponentInstance unit;
++    bool running;
++} coreaudioVoiceOut;
++
++static void ios_logerr(OSStatus status, const char *what)
++{
++    AUD_log(AUDIO_CAP, "%s failed (OSStatus %d)\n", what, (int)status);
++}
++
++#define IOS_WRAPPER_FUNC(name, ret_type, args_decl, args)          \
++    static ret_type glue(ios_, name)args_decl                      \
++    {                                                              \
++        coreaudioVoiceOut *core = (coreaudioVoiceOut *)hw;         \
++        ret_type ret;                                              \
++                                                                   \
++        pthread_mutex_lock(&core->buf_mutex);                      \
++        ret = glue(audio_generic_, name)args;                      \
++        pthread_mutex_unlock(&core->buf_mutex);                    \
++        return ret;                                                \
++    }
++IOS_WRAPPER_FUNC(buffer_get_free, size_t, (HWVoiceOut *hw), (hw))
++IOS_WRAPPER_FUNC(get_buffer_out, void *, (HWVoiceOut *hw, size_t *size),
++                 (hw, size))
++IOS_WRAPPER_FUNC(put_buffer_out, size_t,
++                 (HWVoiceOut *hw, void *buf, size_t size),
++                 (hw, buf, size))
++IOS_WRAPPER_FUNC(write, size_t, (HWVoiceOut *hw, void *buf, size_t size),
++                 (hw, buf, size))
++#undef IOS_WRAPPER_FUNC
++
++/*
++ * RemoteIO render callback, on the realtime audio thread, without BQL.
++ * Copies whatever the emulated device has produced and pads with silence.
++ */
++static OSStatus ios_render(void *opaque,
++                           AudioUnitRenderActionFlags *flags,
++                           const AudioTimeStamp *ts,
++                           UInt32 bus,
++                           UInt32 nframes,
++                           AudioBufferList *data)
++{
++    coreaudioVoiceOut *core = opaque;
++    HWVoiceOut *hw = &core->hw;
++    uint8_t *out = data->mBuffers[0].mData;
++    size_t want = MIN((size_t)nframes * hw->info.bytes_per_frame,
++                      (size_t)data->mBuffers[0].mDataByteSize);
++    size_t done = 0;
++
++    pthread_mutex_lock(&core->buf_mutex);
++    while (done < want && hw->pending_emul) {
++        size_t start = audio_ring_posb(hw->pos_emul, hw->pending_emul,
++                                       hw->size_emul);
++        size_t len = MIN(MIN(hw->pending_emul, want - done),
++                         hw->size_emul - start);
++
++        memcpy(out + done, hw->buf_emul + start, len);
++        hw->pending_emul -= len;
++        done += len;
++    }
++    pthread_mutex_unlock(&core->buf_mutex);
++
++    if (done < want) {
++        memset(out + done, 0, want - done);
++        if (done == 0) {
++            *flags |= kAudioUnitRenderAction_OutputIsSilence;
++        }
++    }
++    return noErr;
++}
++
++static int ios_init_out(HWVoiceOut *hw, struct audsettings *as,
++                        void *drv_opaque)
++{
++    coreaudioVoiceOut *core = (coreaudioVoiceOut *)hw;
++    Audiodev *dev = drv_opaque;
++    AudiodevCoreaudioPerDirectionOptions *cpdo = dev->u.coreaudio.out;
++    struct audsettings obt_as = *as;
++    AudioComponentDescription desc = {
++        .componentType = kAudioUnitType_Output,
++        .componentSubType = kAudioUnitSubType_RemoteIO,
++        .componentManufacturer = kAudioUnitManufacturer_Apple,
++    };
++    AudioComponent comp;
++    AURenderCallbackStruct cb = { .inputProc = ios_render,
++                                  .inputProcRefCon = core };
++    AudioStreamBasicDescription fmt;
++    uint32_t frames, count;
++    OSStatus status;
++
++    obt_as.fmt = AUDIO_FORMAT_F32;
++    audio_pcm_init_info(&hw->info, &obt_as);
++
++    frames = audio_buffer_frames(
++        qapi_AudiodevCoreaudioPerDirectionOptions_base(cpdo), &obt_as, 11610);
++    count = cpdo->has_buffer_count ? cpdo->buffer_count : 4;
++    hw->samples = count * frames;
++
++    fmt = (AudioStreamBasicDescription) {
++        .mSampleRate = hw->info.freq,
++        .mFormatID = kAudioFormatLinearPCM,
++        .mFormatFlags = kLinearPCMFormatFlagIsFloat |
++                        kLinearPCMFormatFlagIsPacked,
++        .mBytesPerPacket = hw->info.bytes_per_frame,
++        .mFramesPerPacket = 1,
++        .mBytesPerFrame = hw->info.bytes_per_frame,
++        .mChannelsPerFrame = hw->info.nchannels,
++        .mBitsPerChannel = hw->info.bits,
++    };
++
++    if (pthread_mutex_init(&core->buf_mutex, NULL)) {
++        return -1;
++    }
++
++    comp = AudioComponentFindNext(NULL, &desc);
++    if (!comp) {
++        AUD_log(AUDIO_CAP, "RemoteIO audio unit not found\n");
++        goto fail_mutex;
++    }
++    status = AudioComponentInstanceNew(comp, &core->unit);
++    if (status != noErr) {
++        ios_logerr(status, "AudioComponentInstanceNew");
++        goto fail_mutex;
++    }
++    status = AudioUnitSetProperty(core->unit, kAudioUnitProperty_StreamFormat,
++                                  kAudioUnitScope_Input, 0,
++                                  &fmt, sizeof(fmt));
++    if (status != noErr) {
++        ios_logerr(status, "set stream format");
++        goto fail_unit;
++    }
++    status = AudioUnitSetProperty(core->unit,
++                                  kAudioUnitProperty_SetRenderCallback,
++                                  kAudioUnitScope_Input, 0, &cb, sizeof(cb));
++    if (status != noErr) {
++        ios_logerr(status, "set render callback");
++        goto fail_unit;
++    }
++    status = AudioUnitInitialize(core->unit);
++    if (status != noErr) {
++        ios_logerr(status, "AudioUnitInitialize");
++        goto fail_unit;
++    }
++    return 0;
++
++fail_unit:
++    AudioComponentInstanceDispose(core->unit);
++    core->unit = NULL;
++fail_mutex:
++    pthread_mutex_destroy(&core->buf_mutex);
++    return -1;
++}
++
++static void ios_fini_out(HWVoiceOut *hw)
++{
++    coreaudioVoiceOut *core = (coreaudioVoiceOut *)hw;
++
++    if (core->unit) {
++        if (core->running) {
++            AudioOutputUnitStop(core->unit);
++            core->running = false;
++        }
++        AudioUnitUninitialize(core->unit);
++        AudioComponentInstanceDispose(core->unit);
++        core->unit = NULL;
++    }
++    pthread_mutex_destroy(&core->buf_mutex);
++}
++
++static void ios_enable_out(HWVoiceOut *hw, bool enable)
++{
++    coreaudioVoiceOut *core = (coreaudioVoiceOut *)hw;
++    OSStatus status;
++
++    if (!core->unit || enable == core->running) {
++        return;
++    }
++    status = enable ? AudioOutputUnitStart(core->unit)
++                    : AudioOutputUnitStop(core->unit);
++    if (status != noErr) {
++        ios_logerr(status, enable ? "AudioOutputUnitStart"
++                                  : "AudioOutputUnitStop");
++        return;
++    }
++    core->running = enable;
++}
++
++static void *ios_audio_init(Audiodev *dev, Error **errp)
++{
++    return dev;
++}
++
++static void ios_audio_fini(void *opaque)
++{
++}
++
++static struct audio_pcm_ops ios_pcm_ops = {
++    .init_out        = ios_init_out,
++    .fini_out        = ios_fini_out,
++    .write           = ios_write,
++    .buffer_get_free = ios_buffer_get_free,
++    .get_buffer_out  = ios_get_buffer_out,
++    .put_buffer_out  = ios_put_buffer_out,
++    .enable_out      = ios_enable_out,
++};
++
++static struct audio_driver ios_audio_driver = {
++    .name           = "coreaudio",
++    .descr          = "CoreAudio RemoteIO (iOS)",
++    .init           = ios_audio_init,
++    .fini           = ios_audio_fini,
++    .pcm_ops        = &ios_pcm_ops,
++    .max_voices_out = 1,
++    .max_voices_in  = 0,
++    .voice_size_out = sizeof(coreaudioVoiceOut),
++    .voice_size_in  = 0,
++};
++
++static void register_audio_ios(void)
++{
++    audio_driver_register(&ios_audio_driver);
++}
++type_init(register_audio_ios);
++#endif /* TARGET_OS_IPHONE */
+diff -ruN a/audio/coreaudio.m b/audio/coreaudio.m
+--- a/audio/coreaudio.m
++++ b/audio/coreaudio.m
+@@ -23,6 +23,8 @@
+  */
+ 
+ #include "qemu/osdep.h"
++#include <TargetConditionals.h>
++#if !TARGET_OS_IPHONE /* VirtualPC: iOS uses coreaudio-ios.m */
+ #include <CoreAudio/CoreAudio.h>
+ #include <pthread.h>            /* pthread_X */
+ 
+@@ -703,3 +705,4 @@
+     audio_driver_register(&coreaudio_audio_driver);
+ }
+ type_init(register_audio_coreaudio);
++#endif /* !TARGET_OS_IPHONE */
+diff -ruN a/audio/meson.build b/audio/meson.build
+--- a/audio/meson.build
++++ b/audio/meson.build
+@@ -7,7 +7,7 @@
+   'wavcapture.c',
+ ))
+ 
+-system_ss.add(when: coreaudio, if_true: files('coreaudio.m'))
++system_ss.add(when: coreaudio, if_true: files('coreaudio.m', 'coreaudio-ios.m'))
+ system_ss.add(when: dsound, if_true: files('dsoundaudio.c', 'audio_win_int.c'))
+ 
+ audio_modules = {}
+diff -ruN a/meson.build b/meson.build
+--- a/meson.build
++++ b/meson.build
+@@ -1790,7 +1790,7 @@
+ 
+ coreaudio = not_found
+ if not get_option('coreaudio').auto() or (host_os == 'darwin' and have_system)
+-  coreaudio = dependency('appleframeworks', modules: 'CoreAudio',
++  coreaudio = dependency('appleframeworks', modules: ['CoreAudio', 'AudioToolbox'],
+                          required: get_option('coreaudio'))
+ endif
+ 
