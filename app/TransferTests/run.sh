@@ -33,7 +33,7 @@ echo "== analyze"
 $V analyze $F/WinXP.ova
 $V analyze $F/WinXP-pax.ova
 $V analyze $F/Ubuntu.vbox $F/dyn.vdi
-$V analyze $F/xp.ovf $F/stream.vmdk
+echo "(očekivana greška: OVF traži WinXP-disk001.vmdk)"; $V analyze $F/xp.ovf $F/stream.vmdk
 $V analyze $F/split.vmdk $F/split-s001.vmdk
 $V analyze $F/vmfolder
 echo "== import"

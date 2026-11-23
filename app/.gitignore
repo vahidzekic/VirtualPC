@@ -21,3 +21,4 @@ QEMU/
 !VirtualPC/Assets.xcassets/**/*.png
 # TestFlight QEMU embed dir (built locally)
 QEMU-TCI/
+TransferTests/out/
