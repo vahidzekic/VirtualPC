@@ -16,6 +16,8 @@ targets:
     type: application
     platform: iOS
     sources: [VirtualPC]
+    dependencies:
+      - sdk: libz.tbd
     info:
       path: VirtualPC/Info.plist
       properties:
@@ -37,6 +39,52 @@ targets:
         LSApplicationQueriesSchemes: [stikdebug]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.vahidzekic.virtualpc.vm
+            UTTypeDescription: "VirtualPC virtuelna mašina"
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [vpcvm]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.vahidzekic.virtualpc.ova
+            UTTypeDescription: "Open Virtualization Archive (OVA)"
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [ova]
+          - UTTypeIdentifier: com.vahidzekic.virtualpc.ovf
+            UTTypeDescription: "Open Virtualization Format (OVF)"
+            UTTypeConformsTo: [public.xml]
+            UTTypeTagSpecification:
+              public.filename-extension: [ovf]
+          - UTTypeIdentifier: com.vahidzekic.virtualpc.vbox
+            UTTypeDescription: "VirtualBox VM"
+            UTTypeConformsTo: [public.xml]
+            UTTypeTagSpecification:
+              public.filename-extension: [vbox]
+          - UTTypeIdentifier: com.vahidzekic.virtualpc.vdi
+            UTTypeDescription: "VirtualBox disk (VDI)"
+            UTTypeConformsTo: [public.data, public.disk-image]
+            UTTypeTagSpecification:
+              public.filename-extension: [vdi]
+          - UTTypeIdentifier: com.vahidzekic.virtualpc.vmdk
+            UTTypeDescription: "VMware/VirtualBox disk (VMDK)"
+            UTTypeConformsTo: [public.data, public.disk-image]
+            UTTypeTagSpecification:
+              public.filename-extension: [vmdk]
+          - UTTypeIdentifier: com.vahidzekic.virtualpc.qcow2
+            UTTypeDescription: "QEMU disk (qcow2)"
+            UTTypeConformsTo: [public.data, public.disk-image]
+            UTTypeTagSpecification:
+              public.filename-extension: [qcow2]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: "VirtualPC VM"
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.vahidzekic.virtualpc.vm]
+          - CFBundleTypeName: "VirtualBox / OVF"
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.vahidzekic.virtualpc.ova, com.vahidzekic.virtualpc.ovf, com.vahidzekic.virtualpc.vbox, com.vahidzekic.virtualpc.vdi, com.vahidzekic.virtualpc.vmdk, com.vahidzekic.virtualpc.qcow2]
     entitlements:
       path: VirtualPC/VirtualPC.entitlements
       properties:
