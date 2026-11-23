@@ -21,10 +21,17 @@ enum VMArchitecture: String, Codable, CaseIterable, Identifiable {
 /// - modern: virtio disk/mreža (Linux, novi Windows sa drajverima)
 /// - legacyPC: klasičan PC iz 90-ih koji stari sistemi prepoznaju bez drajvera
 ///   (IDE, Cirrus VGA, NE2000, Sound Blaster 16, PS/2 miš i tastatura)
+/// - windowsXP: PC iz ranih 2000-ih za Windows 2000/XP (IDE, Cirrus, RTL8139, AC'97, USB tablet)
 enum VMHardwareProfile: String, Codable, CaseIterable, Identifiable {
-    case modern, legacyPC
+    case modern, legacyPC, windowsXP
     var id: String { rawValue }
-    var label: String { self == .modern ? "Moderan (virtio)" : "Klasični PC (IDE, Cirrus, SB16)" }
+    var label: String {
+        switch self {
+        case .modern: "Moderan (virtio)"
+        case .legacyPC: "Klasični PC, Win9x (IDE, Cirrus, SB16)"
+        case .windowsXP: "Windows 2000/XP (IDE, Cirrus, AC'97)"
+        }
+    }
 }
 
 enum VMDisplayMode: String, Codable, CaseIterable, Identifiable {
@@ -112,6 +119,14 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
         VMConfiguration(name: "Windows 98", architecture: .i386, cpuCores: 1,
                         memoryMB: 256, diskSizeGB: 2, display: .graphical,
                         keepRunningInBackground: true, hardware: .legacyPC, bootFromCD: true)
+    }
+
+    /// Šablon za Windows XP (32-bit, ISO donosi korisnik). XP radi dobro sa 512 MB; 10 GB je dovoljno
+    /// za sistem i programe. Jedno jezgro: instalacija bira HAL prema broju CPU-a, pa je ovo najsigurnije.
+    static func windowsXP() -> VMConfiguration {
+        VMConfiguration(name: "Windows XP", architecture: .i386, cpuCores: 1,
+                        memoryMB: 512, diskSizeGB: 10, display: .graphical,
+                        keepRunningInBackground: true, hardware: .windowsXP, bootFromCD: true)
     }
 }
 

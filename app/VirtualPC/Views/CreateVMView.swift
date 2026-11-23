@@ -25,8 +25,13 @@ struct CreateVMView: View {
                     } label: {
                         Label("Šablon: Windows 98", systemImage: "pc")
                     }
+                    Button {
+                        vm = .windowsXP()
+                    } label: {
+                        Label("Šablon: Windows XP", systemImage: "pc")
+                    }
                 } footer: {
-                    Text("Za Windows 98 izaberi svoj instalacioni ISO ispod. Bez JIT-a radi veoma sporo.")
+                    Text("Za Windows 98 ili XP izaberi svoj instalacioni ISO ispod. Bez JIT-a rade veoma sporo.")
                 }
                 TextField("Ime", text: $vm.name)
                 Picker("Arhitektura", selection: $vm.architecture) {
