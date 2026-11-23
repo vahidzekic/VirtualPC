@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="192 204 640 616" width="640" height="616">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A2150"/><stop offset="1" stop-color="#0A0D24"/></linearGradient>
+    <linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C5CFF"/><stop offset="1" stop-color="#22D3EE"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#242C68"/><stop offset="1" stop-color="#343F92"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="48"/></filter>
+  </defs>
+  
+  <path class="lp" d="M200 240 Q200 210 230 214 L466 256 Q494 261 494 290 L494 734 Q494 763 466 768 L230 810 Q200 814 200 784 Z" fill="url(#left)"/>
+  <g class="ll" stroke="#8790E0" stroke-width="16" stroke-linecap="round" opacity=".8">
+    <line x1="256" y1="368" x2="436" y2="394"/><line x1="256" y1="436" x2="396" y2="454"/><line x1="256" y1="504" x2="436" y2="518"/>
+  </g>
+  <path class="rp" d="M824 240 Q824 210 794 214 L558 256 Q530 261 530 290 L530 734 Q530 763 558 768 L794 810 Q824 814 824 784 Z" fill="url(#scr)"/>
+  <path class="hl" d="M534 300 L534 724" stroke="url(#edge)" stroke-width="5" stroke-linecap="round"/>
+  <polyline class="fg" points="606,446 676,512 606,578" fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect class="fg2" x="702" y="552" width="80" height="44" rx="22" fill="#fff"/>
+</svg>
