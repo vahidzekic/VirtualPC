@@ -27,8 +27,11 @@ jobs:
         run: |
           sudo add-apt-repository -y multiverse
           sudo apt-get update -q
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends virtualbox zlib1g-dev
-          VBoxManage --version || true
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends zlib1g-dev
+          # virtualbox-dkms ne može da se izgradi za kernel runner-a; kernel modul nam ne treba
+          # (VM se ne pokreće, samo import/export/clonemedium), pa grešku dkms-a ignorišemo.
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends virtualbox || true
+          VBoxManage --version
           swiftc --version
       - name: Testovi
         run: app/TransferTests/run.sh
