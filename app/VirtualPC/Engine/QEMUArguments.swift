@@ -12,6 +12,8 @@ struct QEMUArguments {
     let serialSocket: URL       // unix socket za konzolu
     let qmpSocket: URL          // unix socket za upravljanje (stop, status)
     let vncSocket: URL          // unix socket za grafički ekran (VNC)
+    /// Interni qcow2 snapshot koji se učitava pri pokretanju (-loadvm): nastavak sačuvanog stanja ili vraćanje.
+    var loadSnapshot: String? = nil
     /// QEMU build ima nativni iOS zvuk (QEMURunner.hasNativeAudio).
     var nativeAudio = false
 
@@ -41,6 +43,7 @@ struct QEMUArguments {
         a += ["-qmp", "unix:\(qmpSocket.path),server=on,wait=off"]
         // Bez stdio: na iOS-u QEMU nema terminal, pa monitor gasimo, a konzola ide samo kroz soket.
         a += ["-monitor", "none", "-parallel", "none"]
+        if let loadSnapshot { a += ["-loadvm", loadSnapshot] }
         if vm.display == .serialConsole {
             a += ["-display", "none"]
         } else {
