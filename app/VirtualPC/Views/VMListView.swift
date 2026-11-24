@@ -111,6 +111,8 @@ struct VMListView: View {
                 if !store.machines.isEmpty { Text("Virtuelne mašine") }
             }
         }
+        // Položeno je visina dragocena: bez praznog razmaka iznad JIT kartice.
+        .listSectionSpacing(layout == .split ? .compact : .default)
         // Izabrani VM mora biti vidljiv u levoj koloni (položeno je visina samo ~466 pt).
         .onChange(of: selection) { _, id in
             if layout == .split, let id { withAnimation { proxy.scrollTo(id) } }
