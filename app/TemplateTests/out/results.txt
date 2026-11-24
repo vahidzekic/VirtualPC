@@ -1,0 +1,13 @@
+hostname ubuntu-server-cacak-2
+== swift seed.iso: c4d8e7d0f629f4d817eded0ea1ee801e002f3050c4004bf9d65780947cb66e69 (55296 B)
+== python ref:     c4d8e7d0f629f4d817eded0ea1ee801e002f3050c4004bf9d65780947cb66e69
+ISO IDENTICAL
+YAML OK (ruby) vahid "virt\"ual pc#: \\x" ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKey vahid@mac"]
+== hdiutil mount: cidata
+total 12
+drwxr-xr-x     1 vahid  staff   2048  1 Jan  2026 .
+drwx------@ 2430 vahid  staff  77760 24 Nov 12:30 ..
+-rwxr-xr-x     1 vahid  staff     75  1 Jan  2026 meta-data
+-rwxr-xr-x     1 vahid  staff    936  1 Jan  2026 user-data
+user-data OK
+meta-data OK
