@@ -22,7 +22,7 @@ final class VMEngineManager: ObservableObject {
             append(vm, "[Ne mogu da napravim disk: \(error.localizedDescription)]\n")
         }
         let variant = QEMURunner.variant(arch: vm.architecture.qemuArch, jitReady: jitAvailable)
-        let args = QEMUArguments(
+        var args = QEMUArguments(
             vm: vm, disk: store.diskURL(for: vm), iso: store.isoURL(for: vm), seed: store.seedURL(for: vm),
             firmware: Bundle.main.url(forResource: "edk2-aarch64-code", withExtension: "fd"),
             dataDir: Bundle.main.url(forResource: "qemu", withExtension: nil),
@@ -30,11 +30,17 @@ final class VMEngineManager: ObservableObject {
             serialSocket: socketURL(vm, "s"),
             qmpSocket: socketURL(vm, "q"),
             vncSocket: vncSocket(for: vm))
+        args.nativeAudio = args.hasSound && QEMURunner.hasNativeAudio(variant)
         append(vm, "$ " + args.arguments.joined(separator: " ") + "\n")
         if vm.keepRunningInBackground { BackgroundKeeper.shared.acquire() }
 
         let display: VNCSession? = vm.display == .graphical ? VNCSession() : nil
         displays[vm.id] = display
+        if args.nativeAudio {
+            NativeAudio.shared.begin()
+            QEMURunner.setNativeAudioMuted(false)
+            display?.onSoundToggle = { QEMURunner.setNativeAudioMuted(!$0) }
+        }
 
         if QEMURunner.isAvailable(arch: vm.architecture.qemuArch) {
             startReal(vm, args: args, variant: variant, display: display)
@@ -126,6 +132,7 @@ final class VMEngineManager: ObservableObject {
                 self.displays[vm.id]?.disconnect()
                 self.append(vm, "\n[QEMU završio, kod \(exitCode)]\n")
                 self.states[vm.id] = exitCode == 0 ? .stopped : .failed("kod \(exitCode)")
+                if args.nativeAudio { NativeAudio.shared.end() }
                 if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
             }
         }

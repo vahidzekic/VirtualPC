@@ -11,9 +11,17 @@ export PATH="$HERE/venv/bin:$BREW/opt/bison/bin:$BREW/opt/flex/bin:$BREW/opt/get
 cd "$HERE/UTM"
 # Add VirtualPC's QEMU patches on top of UTM's (applied when QEMU is unpacked).
 UTM_QEMU_PATCH="patches/$(basename "$(grep '^QEMU_SRC=' patches/sources | cut -d'"' -f2)" | sed 's/\.tar\..*//').patch"
-# (audio patch is inactive while UTM passes --disable-coreaudio; not applied)
+# The audio patch's qemu.symbols hunk sits on top of the JIT patch, so order matters.
 if ! grep -q "VirtualPC:" "$UTM_QEMU_PATCH"; then
   cat "$HERE/patches/qemu-ios-jit-region.patch" "$HERE/patches/qemu-ios-cross-exe-wrapper.patch" >> "$UTM_QEMU_PATCH"
 fi
+if ! grep -q "coreaudio-ios.m" "$UTM_QEMU_PATCH"; then
+  cat "$HERE/patches/qemu-ios-coreaudio.patch" >> "$UTM_QEMU_PATCH"
+fi
+# Native iOS audio: UTM builds iOS QEMU with --disable-coreaudio (its iOS app plays sound through
+# SPICE instead). We need the coreaudio audiodev (patches/qemu-ios-coreaudio.patch, RemoteIO).
+# UTM renamed Scripts/ to scripts/; macOS is case-insensitive, but be explicit.
+BD="scripts/build_dependencies.sh"; [ -f "$BD" ] || BD="Scripts/build_dependencies.sh"
+sed -i '' 's/ --disable-coreaudio / /' "$BD"
 shift || true
-exec ./Scripts/build_dependencies.sh -p "$PLATFORM" -a arm64 "$@"
+exec "./$BD" -p "$PLATFORM" -a arm64 "$@"

@@ -11,7 +11,14 @@ final class VNCSession: ObservableObject {
     @Published private(set) var screenSize = CGSize(width: 640, height: 480)
     /// true: tablet (tap = klik na tom mestu). false: PS/2 miš, prst radi kao touchpad.
     @Published private(set) var absolutePointer = false
-    @Published var soundEnabled = true { didSet { if !soundEnabled { audio.stop() } } }
+    @Published var soundEnabled = true {
+        didSet {
+            if !soundEnabled { audio.stop() }
+            onSoundToggle?(soundEnabled)
+        }
+    }
+    /// Kad zvuk ne ide kroz VNC nego nativno (QEMU coreaudio), dugme za zvuk utišava QEMU.
+    var onSoundToggle: ((Bool) -> Void)?
 
     private var client: VNCClient?
     private let audio = VNCAudioPlayer()

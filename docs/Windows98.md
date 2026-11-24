@@ -36,7 +36,7 @@ QEMU daje sliku preko VNC-a na unix socketu (`-vnc unix:<tmp>/<id>-v.sock`), a a
 
 ## Zvuk
 
-iOS build QEMU-a nema coreaudio, pa je audiodev `none`, ali se zvuk ipak čuje: VNC server ga preuzima (`-vnc ...,audiodev=snd0`, QEMU audio proširenje) i aplikacija ga pušta preko AVAudioEngine-a (S16, stereo, 44,1 kHz). Ako qemu/ doda nativni iOS audiodev, promeni `QEMUArguments.audioDriver`.
+Vidi [Audio.md](Audio.md). Ukratko: naš iOS build QEMU-a ima audiodev `coreaudio` koji svira preko RemoteIO (`qemu/patches/qemu-ios-coreaudio.patch`), pa je komanda `-audiodev coreaudio,id=snd0 -device sb16,audiodev=snd0`. Sa starijim QEMU build-om bez njega audiodev je `none`, a zvuk ide kroz VNC (`-vnc ...,audiodev=snd0`) do AVAudioEngine-a u aplikaciji.
 
 ## Ograničenja
 
