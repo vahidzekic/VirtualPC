@@ -1,0 +1,52 @@
+# Uvoz/izvoz VM-ova (app/VirtualPC/Transfer): kompajlira kod kao CLI alat i proverava ga
+# na fixture-ima (qemu-img i pravi VirtualBox), a na Linux-u i uvozom naših .ova u VirtualBox.
+name: Transfer tests
+
+on:
+  push:
+    paths:
+      - 'app/VirtualPC/Transfer/**'
+      - 'app/VirtualPC/Models/VMConfiguration.swift'
+      - 'app/TransferTests/**'
+      - '.github/workflows/transfer-tests.yml'
+  pull_request:
+    paths:
+      - 'app/VirtualPC/Transfer/**'
+      - 'app/VirtualPC/Models/VMConfiguration.swift'
+      - 'app/TransferTests/**'
+      - '.github/workflows/transfer-tests.yml'
+  workflow_dispatch:
+
+jobs:
+  linux-virtualbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: VirtualBox (VBoxManage radi i bez kernel drajvera) i zlib
+        run: |
+          sudo add-apt-repository -y multiverse
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends virtualbox zlib1g-dev
+          VBoxManage --version || true
+          swiftc --version
+      - name: Testovi
+        run: app/TransferTests/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: transfer-results-linux
+          path: app/TransferTests/out/results.txt
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testovi (bez VirtualBox-a)
+        run: app/TransferTests/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: transfer-results-macos
+          path: app/TransferTests/out/results.txt
