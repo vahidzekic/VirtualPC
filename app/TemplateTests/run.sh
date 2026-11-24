@@ -16,7 +16,9 @@ echo "== swift seed.iso: $(shasum -a 256 out/seed.iso | cut -d' ' -f1) ($(stat -
 python3 -I iso9660_reference.py out "$W/ref.iso"
 echo "== python ref:     $(shasum -a 256 "$W/ref.iso" | cut -d' ' -f1)"
 cmp out/seed.iso "$W/ref.iso" && echo "ISO IDENTICAL" || echo "ISO DIFFERENT"
-python3 -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1])); u=d["users"][0]; print("YAML OK", u["name"], repr(u["plain_text_passwd"]), u.get("ssh_authorized_keys"))' out/user-data 2>&1 || echo "(PyYAML nije instaliran, preskačem YAML proveru)"
+python3 -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1])); u=d["users"][0]; print("YAML OK", u["name"], repr(u["plain_text_passwd"]), u.get("ssh_authorized_keys"))' out/user-data 2>/dev/null \
+  || ruby -ryaml -e 'd=YAML.safe_load(File.read(ARGV[0])); u=d["users"][0]; puts "YAML OK (ruby) #{u["name"]} #{u["plain_text_passwd"].inspect} #{u["ssh_authorized_keys"].inspect}"' out/user-data 2>&1 \
+  || echo "(ni PyYAML ni ruby nisu dostupni, preskačem YAML proveru)"
 if command -v hdiutil >/dev/null; then
   M=$(mktemp -d)
   hdiutil attach -quiet -readonly -nobrowse -mountpoint "$M" out/seed.iso && {
