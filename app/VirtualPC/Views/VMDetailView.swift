@@ -51,7 +51,6 @@ struct VMDetailView: View {
                             ready: state == .running && vm.seedFileName != nil
                                 && (engine.consoleOutput[vm.id] ?? "").contains(CloudInit.readyMarker))
             }
-            VMControls(vm: vm)
             if QEMURunner.shared.hasRunThisLaunch && (state == .stopped || state.isFailed) && engine.hasSuspendedState(vm) {
                 Text("QEMU može da radi jednom po otvaranju aplikacije. Za nastavak zatvori aplikaciju (prevuci nagore) i otvori je ponovo.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -59,24 +58,20 @@ struct VMDetailView: View {
             }
             let canBootCD = vm.isoFileName != nil && state == .stopped && !engine.hasSuspendedState(vm)
             let hasScreen = vm.display == .graphical && engine.displays[vm.id] != nil
-            if canBootCD || hasScreen {
+            // Jedan red kad stane (Duo položeno, iPad): visina ostaje za ekran VM-a.
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
-                    if canBootCD {
-                        Toggle("Pokreni sa CD-a", isOn: Binding(
-                            get: { vm.bootFromCD },
-                            set: { var v = vm; v.bootFromCD = $0; try? store.save(v) }))
-                        .toggleStyle(.button)
-                        .accessibilityHint("Instalacija sa ISO fajla")
-                    }
-                    if hasScreen {
-                        Picker("Prikaz", selection: $showConsole) {
-                            Text("Ekran").tag(false)
-                            Text("Konzola").tag(true)
+                    options(canBootCD: canBootCD, hasScreen: hasScreen)
+                    VMControls(vm: vm, showsPlainState: false)
+                }
+                VStack(spacing: 8) {
+                    VMControls(vm: vm, showsPlainState: false)
+                    if canBootCD || hasScreen {
+                        HStack(spacing: 10) {
+                            options(canBootCD: canBootCD, hasScreen: hasScreen)
+                            Spacer(minLength: 0)
                         }
-                        .pickerStyle(.segmented)
-                        .fixedSize()
                     }
-                    Spacer(minLength: 0)
                 }
             }
             if vm.display == .graphical, let display = engine.displays[vm.id], !showConsole {
@@ -91,6 +86,28 @@ struct VMDetailView: View {
         }
         .padding(.horizontal, roomy ? 24 : 12)
         .padding(.vertical, roomy ? 16 : 8)
+    }
+}
+
+extension VMDetailView {
+    /// Instalacija sa CD-a i izbor ekran/konzola.
+    @ViewBuilder func options(canBootCD: Bool, hasScreen: Bool) -> some View {
+        if canBootCD {
+            Toggle("Sa CD-a", isOn: Binding(
+                get: { vm.bootFromCD },
+                set: { var v = vm; v.bootFromCD = $0; try? store.save(v) }))
+            .toggleStyle(.button)
+            .fixedSize()
+            .accessibilityHint("Pokreni sa instalacionog CD-a")
+        }
+        if hasScreen {
+            Picker("Prikaz", selection: $showConsole) {
+                Text("Ekran").tag(false)
+                Text("Konzola").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+        }
     }
 }
 
@@ -138,6 +155,9 @@ struct VMSummaryCard: View {
 /// Na uskom ekranu (sklopljen Duo, 382 pt) stanu dva dugmeta i meni sa ostalim radnjama.
 struct VMControls: View {
     let vm: VMConfiguration
+    /// Obično stanje ("Radi") već piše na kartici iznad, pa ga detalji ne ponavljaju.
+    /// Posebna stanja (rad u toku, sačuvano stanje) se uvek prikazuju.
+    var showsPlainState = true
     @EnvironmentObject var store: VMStore
     @EnvironmentObject var engine: VMEngineManager
 
@@ -149,8 +169,11 @@ struct VMControls: View {
                 ProgressView()
                 Text(busy).font(.subheadline)
             } else {
-                Text(engine.hasSuspendedState(vm) && state == .stopped ? "Stanje sačuvano" : state.label)
-                    .font(.subheadline)
+                if engine.hasSuspendedState(vm) && state == .stopped {
+                    Text("Stanje sačuvano").font(.subheadline)
+                } else if showsPlainState {
+                    Text(state.label).font(.subheadline)
+                }
             }
             Spacer()
             switch state {
