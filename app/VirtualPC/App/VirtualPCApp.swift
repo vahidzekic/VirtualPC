@@ -22,39 +22,23 @@ struct VirtualPCApp: App {
     var body: some Scene {
         WindowGroup {
             AdaptiveRoot {
+                // Unutar AdaptiveRoot, da kartica napretka i sheet-ovi prate prozor (i -uiFrame u Debug-u).
+                // environmentObject-i su spolja, a okruženje se prenosi i ovamo.
                 VMListView()
+                    .modifier(TransferPresentation())
             }
-            // Modifikator čita TransferCenter iz okruženja, pa environmentObject mora biti spolja.
-            .modifier(TransferPresentation())
             .environmentObject(store)
             .environmentObject(engine)
             .environmentObject(transfer)
             .environmentObject(ubuntu)
-            .task { autostartIfRequested() }
+            .task {
+                #if DEBUG
+                UIDemo.setUp(store: store, transfer: transfer)
+                #endif
+                autostartIfRequested()
+            }
             // "Otvori u VirtualPC" iz Files-a, AirDrop-a ili Mail-a (.vpcvm, .ova, .vdi...).
             .onOpenURL { url in transfer.analyze([url]) }
-        }
-    }
-}
-
-/// iPhone Duo otvoren ima prozor 466×678 pt, a iOS ga prijavljuje kao "compact".
-/// Uspravno je preusko za dve kolone (konzola bi dobila ~100 pt), pa tada ostaje jedna kolona.
-/// Položeno (678 pt i šire) forsiramo "regular", pa NavigationSplitView prikazuje listu levo i VM desno.
-struct AdaptiveRoot<Content: View>: View {
-    @Environment(\.horizontalSizeClass) private var systemSize
-    @ViewBuilder var content: Content
-    static var splitMinWidth: CGFloat { 640 }
-
-    static func wantsSplit(_ geo: GeometryProxy) -> Bool {
-        let fullWidth = geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing
-        return fullWidth >= splitMinWidth && geo.size.width > geo.size.height
-    }
-
-    var body: some View {
-        GeometryReader { geo in
-            content
-                .environment(\.horizontalSizeClass,
-                             Self.wantsSplit(geo) ? .regular : systemSize)
         }
     }
 }

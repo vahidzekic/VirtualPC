@@ -38,8 +38,49 @@ struct VMDisplayView: View {
                     .allowsHitTesting(false)
                 }
             }
+            // Okvir ima tačan odnos stranica ekrana gosta: uspravno na Duo-u (≈360 pt širine) 4:3 slika
+            // je visoka ≈270 pt, pa umesto crnih traka iznad i ispod slika stoji gore, a ispod je
+            // slobodan prostor (uputstvo za dodir). Položeno je visina ta koja ograničava, kao i pre.
+            .aspectRatio(aspect, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 8))
+            .layoutPriority(1)
+            ViewThatFits(in: .vertical) {
+                TouchHints(session: session, onFullScreen: onFullScreen)
+                Color.clear.frame(height: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+    }
+
+    private var aspect: CGFloat {
+        let s = session.screenSize
+        return s.width > 0 && s.height > 0 ? s.width / s.height : 4.0 / 3.0
+    }
+}
+
+/// Prostor ispod slike kada je ekran telefona viši od ekrana VM-a (uspravno).
+private struct TouchHints: View {
+    @ObservedObject var session: VNCSession
+    var onFullScreen: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(session.absolutePointer && session.touchMode == .direct
+                  ? "Dodirni gde želiš da klikneš" : "Prevuci prstom da pomeriš kursor, dodirni za klik",
+                  systemImage: "hand.point.up.left")
+            Label("Dva prsta: desni klik i točkić · Štipni za zum", systemImage: "hand.pinch")
+            if let onFullScreen {
+                Button(action: onFullScreen) {
+                    Label("Ceo ekran (okreni telefon za veću sliku)", systemImage: "arrow.up.left.and.arrow.down.right")
+                }
+                .buttonStyle(.bordered)
+                .padding(.top, 4)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 6)
     }
 }
 
@@ -146,7 +187,7 @@ struct VMFullScreenDisplay: View {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical)
                 }
-                .padding(.top, 52).padding(.trailing, 10)
+                .padding(8)  // overlay je već unutar sigurne zone (i desne kolone statusa na Duo-u)
                 .accessibilityLabel("Zatvori ceo ekran")
             }
             .statusBarHidden()
