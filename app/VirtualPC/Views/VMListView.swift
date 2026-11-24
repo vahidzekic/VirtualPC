@@ -9,6 +9,7 @@ struct VMListView: View {
     @State private var selection: VMConfiguration.ID?
     @EnvironmentObject var transfer: TransferCenter
     @State private var showCreate = false
+    @State private var showUbuntu = false
     @State private var showImport = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
@@ -23,6 +24,9 @@ struct VMListView: View {
                 Section("Virtuelne mašine") {
                     if store.machines.isEmpty {
                         Text("Nema VM-ova. Dodaj prvi sa +, ili ga uvezi (dugi pritisak na +).").foregroundStyle(.secondary)
+                        Button { showUbuntu = true } label: {
+                            Label("Ubuntu Server u par klikova", systemImage: "bolt.horizontal.circle.fill")
+                        }
                     }
                     ForEach(store.machines) { vm in
                         VMRow(vm: vm, state: engine.state(of: vm)).tag(vm.id)
@@ -35,6 +39,9 @@ struct VMListView: View {
             .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
             .toolbar {
                 Menu {
+                    Button { showUbuntu = true } label: {
+                        Label("Ubuntu Server u par klikova", systemImage: "bolt.horizontal.circle")
+                    }
                     Button { showCreate = true } label: { Label("Nova VM", systemImage: "plus") }
                     Button { showImport = true } label: {
                         Label("Uvezi (VirtualPC, VirtualBox…)", systemImage: "square.and.arrow.down")
@@ -57,6 +64,14 @@ struct VMListView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .sheet(isPresented: $showCreate) { CreateVMView() }
+        .sheet(isPresented: $showUbuntu) {
+            NavigationStack {
+                UbuntuQuickSetupView(onFinish: { showUbuntu = false })
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Zatvori") { showUbuntu = false } }
+                    }
+            }
+        }
         // Više fajlova ili ceo folder: .ovf/.vbox + diskovi, ili VirtualBox folder VM-a.
         .fileImporter(isPresented: $showImport, allowedContentTypes: UTType.vmImportTypes,
                       allowsMultipleSelection: true) { result in
@@ -64,6 +79,9 @@ struct VMListView: View {
         }
         .onChange(of: transfer.lastImported) { _, vm in
             if let vm { selection = vm.id }
+        }
+        .onChange(of: store.lastCreatedID) { _, id in
+            if let id { selection = id }
         }
     }
 }

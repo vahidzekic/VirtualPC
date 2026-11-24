@@ -16,7 +16,11 @@ struct VMDetailView: View {
         VStack(spacing: 12) {
             // Na niskom ekranu (iPhone landscape) konzola dobija sav prostor.
             if wide && vSize != .compact { VMInfoGrid(vm: vm) }
-            if let port = vm.sshHostPort { SSHInfoView(port: port) }
+            if let port = vm.sshHostPort {
+                SSHInfoView(port: port, user: vm.sshUser ?? "ubuntu",
+                            ready: state == .running && vm.seedFileName != nil
+                                && (engine.consoleOutput[vm.id] ?? "").contains(CloudInit.readyMarker))
+            }
             VMControls(vm: vm)
             if QEMURunner.shared.hasRunThisLaunch && (state == .stopped || state.isFailed) && engine.hasSuspendedState(vm) {
                 Text("QEMU može da radi jednom po otvaranju aplikacije. Za nastavak zatvori aplikaciju (prevuci nagore) i otvori je ponovo.")
@@ -224,18 +228,26 @@ struct VMInfoGrid: View {
 /// Pokazuje tačnu ssh komandu za Mac: IP telefona na Wi-Fi mreži i prosleđeni port.
 struct SSHInfoView: View {
     let port: Int
+    var user = "ubuntu"
+    /// cloud-init je završio (VM sa seed-om): SSH sigurno radi.
+    var ready = false
     @State private var ip = NetworkInfo.wifiIPv4()
     @State private var copied = false
 
-    private var command: String { "ssh -p \(port) ubuntu@\(ip ?? "<IP telefona>")" }
+    private var command: String { "ssh -p \(port) \(user)@\(ip ?? "<IP telefona>")" }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Image(systemName: "terminal")
             VStack(alignment: .leading, spacing: 2) {
                 Text(command).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                Text(ip == nil ? "Telefon nije na Wi-Fi mreži" : "Sa Mac-a na istoj Wi-Fi mreži")
-                    .font(.caption).foregroundStyle(.secondary)
+                if ready {
+                    Label("SSH je spreman", systemImage: "checkmark.circle.fill")
+                        .font(.caption).foregroundStyle(.green)
+                } else {
+                    Text(ip == nil ? "Telefon nije na Wi-Fi mreži" : "Sa Mac-a na istoj Wi-Fi mreži")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer()
             Button(copied ? "Kopirano" : "Kopiraj") {

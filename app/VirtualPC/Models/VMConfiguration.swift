@@ -62,6 +62,8 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
     /// Snapshot-ovi obrisani dok je VM bio ugašen. Bez QEMU-a ne možemo bezbedno da menjamo qcow2,
     /// pa ih QEMU briše (delvm) odmah po sledećem pokretanju, a do tada se ne prikazuju.
     var pendingSnapshotDeletes: [String] = []
+    /// Korisnik koga je napravio cloud-init (za tačnu ssh komandu). nil = "ubuntu".
+    var sshUser: String?
     var createdAt = Date()
 
     static let diskFileName = "disk.qcow2"
@@ -69,7 +71,7 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, name, architecture, cpuCores, memoryMB, diskSizeGB, isoFileName, display,
              portForwards, keepRunningInBackground, hardware, bootFromCD, baseImageFileName, seedFileName,
-             pendingSnapshotDeletes, createdAt
+             pendingSnapshotDeletes, sshUser, createdAt
     }
 
     init(id: UUID = UUID(), name: String, architecture: VMArchitecture = .aarch64, cpuCores: Int = 2,
@@ -106,6 +108,7 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
                   seedFileName: try c.decodeIfPresent(String.self, forKey: .seedFileName),
                   pendingSnapshotDeletes: try c.decodeIfPresent([String].self, forKey: .pendingSnapshotDeletes) ?? [],
                   createdAt: try c.decode(Date.self, forKey: .createdAt))
+        sshUser = try c.decodeIfPresent(String.self, forKey: .sshUser)
     }
 
     /// Port za SSH sa Mac-a, ako postoji pravilo za gost port 22.
