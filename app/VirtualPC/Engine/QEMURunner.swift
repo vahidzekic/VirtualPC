@@ -8,7 +8,6 @@ final class QEMURunner {
     static let shared = QEMURunner()
     private var thread: Thread?
     private(set) var hasRunThisLaunch = false
-    private var qmp: UnixSocketClient?
 
     /// Ugrađena QEMU varijanta. Aplikacija nosi dve (Scripts/embed-qemu.sh):
     ///   libqemu-<arch>-softmmu.dylib      JIT build (treba region od StikDebug-a, split-wx)
@@ -78,16 +77,5 @@ final class QEMURunner {
         thread?.name = "qemu-main"
         thread?.stackSize = 8 * 1024 * 1024
         thread?.start()
-    }
-
-    /// QMP: posle pozdrava šaljemo qmp_capabilities, pa komandu (npr. system_powerdown ili quit).
-    func connectQMP(socket: URL) {
-        let c = UnixSocketClient(path: socket.path, label: "qmp")
-        c.connect(timeout: 120) { c.send(#"{"execute":"qmp_capabilities"}"# + "\n") }
-        qmp = c
-    }
-
-    func sendQMP(_ command: String) {
-        qmp?.send(#"{"execute":"\#(command)"}"# + "\n")
     }
 }

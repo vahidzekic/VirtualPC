@@ -13,10 +13,26 @@ struct CreateVMView: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink {
+                        UbuntuQuickSetupView(onFinish: { dismiss() })
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Ubuntu Server u par klikova").font(.headline)
+                                Text("Preuzme Ubuntu, napravi korisnika i uključi SSH (port 2222)")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "bolt.horizontal.circle.fill")
+                        }
+                    }
+                    .accessibilityIdentifier("ubuntuQuick")
+                }
+                Section {
                     Button {
                         vm = .ubuntuServer()
                     } label: {
-                        Label("Šablon: Ubuntu Server sa SSH-om", systemImage: "server.rack")
+                        Label("Šablon: Ubuntu Server iz ISO-a", systemImage: "server.rack")
                     }
                     Link("Preuzmi Ubuntu Server ISO (ARM64)", destination: VMConfiguration.ubuntuISOURL)
                         .font(.footnote)
