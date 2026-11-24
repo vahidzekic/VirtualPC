@@ -70,7 +70,7 @@ struct VMIcon: View {
         case .x86_64, .i386: "pc"
         }
     }
-    private var active: Bool { state == .running || state == .starting }
+    private var active: Bool { state == .running || state == .starting || state == .paused }
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
@@ -95,7 +95,7 @@ extension VMState {
     var tint: Color {
         switch self {
         case .running: .green
-        case .starting, .stopping: .orange
+        case .starting, .stopping, .paused: .orange
         case .failed: .red
         case .stopped: .gray
         }
