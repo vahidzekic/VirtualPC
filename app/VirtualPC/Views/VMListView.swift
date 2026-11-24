@@ -91,16 +91,19 @@ struct VMListView: View {
     // MARK: Lista
 
     private var machineList: some View {
+        ScrollViewReader { proxy in
         List {
             #if !NO_JIT
             Section { JITRow(jit: engine.jit) }
             #endif
             Section {
-                if store.machines.isEmpty {
+                // U dve kolone desna strana već prikazuje dobrodošlicu, pa je ovde ne ponavljamo.
+                if store.machines.isEmpty && layout == .single {
                     EmptyMachinesRow(onCreate: { showCreate = true }, onImport: { showImport = true })
                 }
                 ForEach(store.machines) { vm in
                     row(vm)
+                        .id(vm.id)
                         .contextMenu { ExportMenuItems(vm: vm) }
                 }
                 .onDelete { idx in idx.map { store.machines[$0] }.forEach { try? store.delete($0) } }
@@ -108,7 +111,16 @@ struct VMListView: View {
                 if !store.machines.isEmpty { Text("Virtuelne mašine") }
             }
         }
+        // Izabrani VM mora biti vidljiv u levoj koloni (položeno je visina samo ~466 pt).
+        .onChange(of: selection) { _, id in
+            if layout == .split, let id { withAnimation { proxy.scrollTo(id) } }
+        }
+        .onAppear {
+            if layout == .split, let id = selection { proxy.scrollTo(id) }
+        }
+        }
         .navigationTitle("VirtualPC")
+        .navigationBarTitleDisplayMode(layout == .split ? .inline : .automatic)
         .toolbar {
             Menu {
                 Button { showCreate = true } label: { Label("Nova VM", systemImage: "plus") }
@@ -211,9 +223,9 @@ private struct EmptyMachinesRow: View {
     }
 
     @ViewBuilder private var buttons: some View {
-        Button(action: onCreate) { Label("Nova VM", systemImage: "plus") }
+        Button(action: onCreate) { Label("Nova VM", systemImage: "plus").labelStyle(.titleAndIcon) }
             .buttonStyle(.borderedProminent)
-        Button(action: onImport) { Label("Uvezi…", systemImage: "square.and.arrow.down") }
+        Button(action: onImport) { Label("Uvezi…", systemImage: "square.and.arrow.down").labelStyle(.titleAndIcon) }
             .buttonStyle(.bordered)
     }
 }

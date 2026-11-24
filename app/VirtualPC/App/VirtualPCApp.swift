@@ -21,10 +21,11 @@ struct VirtualPCApp: App {
     var body: some Scene {
         WindowGroup {
             AdaptiveRoot {
+                // Unutar AdaptiveRoot, da kartica napretka i sheet-ovi prate prozor (i -uiFrame u Debug-u).
+                // environmentObject-i su spolja, a okruženje se prenosi i ovamo.
                 VMListView()
+                    .modifier(TransferPresentation())
             }
-            // Modifikator čita TransferCenter iz okruženja, pa environmentObject mora biti spolja.
-            .modifier(TransferPresentation())
             .environmentObject(store)
             .environmentObject(engine)
             .environmentObject(transfer)

@@ -7,15 +7,29 @@ struct VMDetailView: View {
     var onFullScreen: () -> Void = {}
     @EnvironmentObject var store: VMStore
     @EnvironmentObject var engine: VMEngineManager
-    @Environment(\.horizontalSizeClass) private var hSize
-    @Environment(\.verticalSizeClass) private var vSize
     /// Specifikacija je podrazumevano sklopljena: na Duo-u (678×466 položeno) konzoli treba visina.
     @AppStorage("vmDetailInfoExpanded") private var infoExpanded = false
 
     var body: some View {
+        GeometryReader { geo in
+            // Odlučuje stvarna visina, ne size class: iPad u dve kolone je "regular", a Duo
+            // položeno ima samo ~400 pt ispod trake, gde specifikacija pojede konzolu.
+            content(roomy: geo.size.height >= 720 && geo.size.width >= 500)
+        }
+        .navigationTitle(vm.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Menu {
+                ExportMenuItems(vm: vm)
+            } label: {
+                Label("Izvezi", systemImage: "square.and.arrow.up")
+            }
+            .accessibilityIdentifier("exportMenu")
+        }
+    }
+
+    @ViewBuilder private func content(roomy: Bool) -> some View {
         let state = engine.state(of: vm)
-        // Pravi iPad (regular u oba smera) ima mesta za sve; Duo i iPhone čuvaju visinu za ekran VM-a.
-        let roomy = hSize == .regular && vSize == .regular
         VStack(spacing: 10) {
             VMSummaryCard(vm: vm, state: state, expanded: roomy ? .constant(true) : $infoExpanded)
             if let port = vm.sshHostPort { SSHInfoView(port: port) }
@@ -50,23 +64,16 @@ struct VMDetailView: View {
             .controlSize(.regular)
             if vm.display == .graphical, let display = engine.displays[vm.id], !showConsole {
                 VMDisplayView(session: display, onFullScreen: onFullScreen)
+                    .layoutPriority(1)
             } else {
                 ConsoleView(text: engine.consoleOutput[vm.id] ?? "",
                             onSend: engine.canType(vm) ? { engine.sendToConsole(vm, $0) } : nil)
+                    .frame(minHeight: 140)
+                    .layoutPriority(1)
             }
         }
         .padding(.horizontal, roomy ? 24 : 12)
         .padding(.vertical, roomy ? 16 : 8)
-        .navigationTitle(vm.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            Menu {
-                ExportMenuItems(vm: vm)
-            } label: {
-                Label("Izvezi", systemImage: "square.and.arrow.up")
-            }
-            .accessibilityIdentifier("exportMenu")
-        }
     }
 }
 
