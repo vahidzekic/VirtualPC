@@ -67,17 +67,83 @@ enum DiskFormat: String {
     }
 }
 
+/// Diferencijalni disk (VirtualBox snapshot): nealocirani blokovi se čitaju iz roditelja.
+protocol DifferencingDisk: DiskReader {
+    /// UUID ovog diska (mala slova, bez zagrada), ako ga format zapisuje.
+    var diskUUID: String? { get }
+    /// UUID roditelja ako je disk diferencijalni, inače nil.
+    var parentUUID: String? { get }
+    /// Ime fajla roditelja ako ga format zapisuje (VMDK parentFileNameHint).
+    var parentHint: String? { get }
+    var isDifferencing: Bool { get }
+    var parentDisk: DiskReader? { get }
+    func attachParent(_ parent: DiskReader)
+}
+
 /// Otvara disk bilo kog podržanog formata. `resolve` pronalazi fajlove na koje disk upućuje
-/// (VMDK ekstenti, qcow2 backing fajl) po imenu.
+/// (VMDK ekstenti, qcow2 backing fajl) po imenu, a `parentByUUID` roditelja snapshot diska
+/// (VDI/VMDK) po UUID-u. Ceo lanac snapshot-ova se čita kao jedan disk (trenutno stanje).
 enum DiskOpener {
-    static func open(_ file: RandomFile, resolve: (String) -> RandomFile?, depth: Int = 0) throws -> DiskReader {
-        guard depth < 8 else { throw TransferError.unsupported("predugačak lanac backing fajlova") }
+    static let maxChain = 64
+
+    static func open(_ file: RandomFile, resolve: (String) -> RandomFile?,
+                     parentByUUID: ((String) -> RandomFile?)? = nil, depth: Int = 0) throws -> DiskReader {
+        guard depth < maxChain else { throw TransferError.unsupported("predugačak lanac backing/snapshot diskova") }
+        let reader: DiskReader
         switch try DiskFormat.detect(file) {
         case .qcow2: return try QCOW2Reader(file: file, resolve: resolve, depth: depth)
-        case .vdi: return try VDIReader(file: file)
-        case .vmdk: return try VMDKReader(file: file, resolve: resolve)
+        case .vdi: reader = try VDIReader(file: file)
+        case .vmdk: reader = try VMDKReader(file: file, resolve: resolve)
         case .raw: return RawReader(file: file)
         }
+        guard let diff = reader as? DifferencingDisk, diff.isDifferencing else { return reader }
+        let wanted = diff.parentUUID
+        let parentFile = wanted.flatMap { parentByUUID?($0) } ?? diff.parentHint.flatMap(resolve)
+        guard let parentFile else {
+            throw TransferError.missingFile("roditeljski disk snapshot-a \(file.url.lastPathComponent)"
+                + (wanted.map { " ({\($0)})" } ?? "")
+                + ". Izaberi ceo folder VM-a (sa .vbox fajlom i Snapshots folderom).")
+        }
+        let parent = try open(parentFile, resolve: resolve, parentByUUID: parentByUUID, depth: depth + 1)
+        if let wanted, let pid = (parent as? DifferencingDisk)?.diskUUID, pid != wanted {
+            throw TransferError.corrupt("snapshot lanac: \(parentFile.url.lastPathComponent) nije roditelj diska \(file.url.lastPathComponent)")
+        }
+        diff.attachParent(parent)
+        return reader
+    }
+
+    /// Koliko diskova čini lanac (1 = samostalan disk).
+    static func chainLength(_ r: DiskReader) -> Int {
+        var n = 1
+        var cur: DiskReader? = r
+        while let c = cur {
+            if let d = c as? DifferencingDisk { cur = d.parentDisk }
+            else if let q = c as? QCOW2Reader { cur = q.backing }
+            else { cur = nil }
+            if cur != nil { n += 1 }
+        }
+        return n
+    }
+
+    /// UUID diska i roditelja bez otvaranja lanca (za pronalaženje snapshot lanaca među fajlovima).
+    static func identify(_ file: RandomFile, resolve: (String) -> RandomFile?) -> (uuid: String?, parent: String?)? {
+        guard let fmt = try? DiskFormat.detect(file) else { return nil }
+        let r: DiskReader?
+        switch fmt {
+        case .vdi: r = try? VDIReader(file: file)
+        case .vmdk: r = try? VMDKReader(file: file, resolve: resolve)
+        default: r = nil
+        }
+        guard let d = r as? DifferencingDisk else { return nil }
+        return (d.diskUUID, d.isDifferencing ? d.parentUUID : nil)
+    }
+
+    /// "{6CFF445F-B07C-...}" → "6cff445f-b07c-..."; nil za prazan/nulti UUID.
+    static func normalizeUUID(_ s: String?) -> String? {
+        guard let s else { return nil }
+        let t = s.trimmingCharacters(in: CharacterSet(charactersIn: "{} \t\"")).lowercased()
+        guard t.count == 36, t != "00000000-0000-0000-0000-000000000000" else { return nil }
+        return t
     }
 }
 
@@ -181,23 +247,30 @@ final class QCOW2Reader: DiskReader {
 
 // MARK: - VirtualBox VDI
 
-final class VDIReader: DiskReader {
+final class VDIReader: DiskReader, DifferencingDisk {
     let file: RandomFile
     let blockMap: [UInt32]
     let dataOffset: UInt64
     let blockExtra: UInt64
+    let diskUUID: String?
+    let parentUUID: String?
+    let isDifferencing: Bool
+    var parentHint: String? { nil }
+    private(set) var parentDisk: DiskReader?
 
     init(file: RandomFile) throws {
         self.file = file
-        let h = try file.readExactly(at: 0, count: 0x190, what: "VDI zaglavlje")
+        let h = try file.readExactly(at: 0, count: 0x1c8, what: "VDI zaglavlje")
         let version = h.le(UInt32.self, 0x44)
         guard version >> 16 == 1 else { throw TransferError.unsupported("VDI verzija \(version >> 16).\(version & 0xffff)") }
         let type = h.le(UInt32.self, 0x4c)
         switch type {
-        case 1, 2: break                                  // dinamički, fiksni
-        case 4: throw TransferError.unsupported("VDI diferencijalni disk (snapshot). U VirtualBox-u obriši snapshot-ove ili kloniraj VM, pa izvezi.")
+        case 1, 2, 4: break                               // dinamički, fiksni, diferencijalni (snapshot)
         default: throw TransferError.unsupported("VDI tip \(type)")
         }
+        isDifferencing = type == 4
+        diskUUID = DiskOpener.normalizeUUID(Self.uuid(h, 0x188))       // uuidCreate
+        parentUUID = isDifferencing ? DiskOpener.normalizeUUID(Self.uuid(h, 0x1a8)) : nil   // uuidLinkage
         let blocksOffset = UInt64(h.le(UInt32.self, 0x154))
         dataOffset = UInt64(h.le(UInt32.self, 0x158))
         let size = h.le(UInt64.self, 0x170)
@@ -212,10 +285,23 @@ final class VDIReader: DiskReader {
         super.init(virtualSize: size, unitSize: blockSize)
     }
 
+    /// RTUUID u VDI zaglavlju: prva tri polja little-endian (kao Windows GUID).
+    private static func uuid(_ h: Data, _ o: Int) -> String {
+        let b = [UInt8](h[h.startIndex + o..<h.startIndex + o + 16])
+        let order = [3, 2, 1, 0, -1, 5, 4, -1, 7, 6, -1, 8, 9, -1, 10, 11, 12, 13, 14, 15]
+        return order.map { $0 < 0 ? "-" : String(format: "%02x", b[$0]) }.joined()
+    }
+
+    func attachParent(_ parent: DiskReader) { parentDisk = parent }
+
     override func readUnit(_ index: UInt64) throws -> Data? {
-        guard index < UInt64(blockMap.count) else { return nil }
-        let b = blockMap[Int(index)]
-        guard b < 0xffff_fffe else { return nil }         // FFFFFFFF = nealociran, FFFFFFFE = nule
+        let b = index < UInt64(blockMap.count) ? blockMap[Int(index)] : 0xffff_ffff
+        if b == 0xffff_ffff {                             // nealociran: kod snapshot-a važi roditelj
+            return try parentDisk?.read(at: index * UInt64(unitSize), count: unitSize)
+        }
+        if b == 0xffff_fffe {                             // eksplicitno nule (i preko roditelja)
+            return parentDisk == nil ? nil : Data(count: unitSize)
+        }
         let off = dataOffset + UInt64(b) * (UInt64(unitSize) + blockExtra) + blockExtra
         var d = try file.read(at: off, count: unitSize)
         if d.count < unitSize { d.append(Data(count: unitSize - d.count)) }
@@ -227,10 +313,16 @@ final class VDIReader: DiskReader {
 
 /// VMDK: tekstualni deskriptor (zaseban fajl ili ugrađen u sparse fajl) i jedan ili više ekstenata
 /// (SPARSE "KDMV", FLAT, ZERO). Podržani su monolithicSparse, streamOptimized (OVA),
-/// monolithicFlat, twoGbMaxExtent* i vmfs (flat). Diferencijalni (snapshot) VMDK nije podržan.
-final class VMDKReader: DiskReader {
+/// monolithicFlat, twoGbMaxExtent* i vmfs (flat), kao i diferencijalni (snapshot) VMDK.
+/// VirtualBox snapshot VMDK ima parentCID=ffffffff, pa se roditelj prepoznaje po ddb.uuid.parent.
+final class VMDKReader: DiskReader, DifferencingDisk {
     private struct Extent { let startSector: UInt64; let sectors: UInt64; let reader: DiskReader? }
     private let extents: [Extent]
+    private(set) var diskUUID: String?
+    private(set) var parentUUID: String?
+    private(set) var parentHint: String?
+    private(set) var isDifferencing = false
+    private(set) var parentDisk: DiskReader?
 
     init(file: RandomFile, resolve: (String) -> RandomFile?) throws {
         let head = try file.read(at: 0, count: 512)
@@ -247,12 +339,21 @@ final class VMDKReader: DiskReader {
 
         var parsed: [Extent] = []
         var sector: UInt64 = 0
+        var uuid: String?, parent: String?, hint: String?, parentCIDSet = false
+        func value(_ line: String) -> String {
+            guard let eq = line.firstIndex(of: "=") else { return "" }
+            return line[line.index(after: eq)...].trimmingCharacters(in: CharacterSet(charactersIn: " \t\""))
+        }
         if let descriptor {
             for rawLine in descriptor.split(whereSeparator: \.isNewline) {
                 let line = rawLine.trimmingCharacters(in: .whitespaces)
-                if line.hasPrefix("parentCID"), let v = line.split(separator: "=").last?
-                    .trimmingCharacters(in: .whitespaces).lowercased(), v != "ffffffff" {
-                    throw TransferError.unsupported("VMDK diferencijalni disk (snapshot). Spoji snapshot-ove pa izvezi ponovo.")
+                let key = line.split(separator: "=").first?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+                switch key {
+                case "parentcid": parentCIDSet = value(line).lowercased() != "ffffffff"
+                case "parentfilenamehint": hint = value(line)
+                case "ddb.uuid.image": uuid = DiskOpener.normalizeUUID(value(line))
+                case "ddb.uuid.parent": parent = DiskOpener.normalizeUUID(value(line))
+                default: break
                 }
                 if line.hasPrefix("createType") {
                     let t = line.lowercased()
@@ -295,6 +396,20 @@ final class VMDKReader: DiskReader {
         guard !parsed.isEmpty else { throw TransferError.corrupt("VMDK bez ekstenata") }
         extents = parsed
         super.init(virtualSize: sector * 512, unitSize: 65536)
+        diskUUID = uuid
+        parentUUID = parent
+        parentHint = (hint?.isEmpty ?? true) ? nil : hint
+        isDifferencing = parent != nil || parentCIDSet || parentHint != nil
+    }
+
+    func attachParent(_ parent: DiskReader) {
+        parentDisk = parent
+        for e in extents {
+            if let sparse = e.reader as? VMDKSparseExtent {
+                sparse.parent = parent
+                sparse.parentOffset = e.startSector * 512
+            }
+        }
     }
 
     private struct ExtentLine { let type: String; let sectors: UInt64; let file: String?; let offset: UInt64 }
@@ -342,6 +457,13 @@ final class VMDKSparseExtent: DiskReader {
     private let gtEntries: Int
     private let compressed: Bool
     private var gtCache: [UInt32: [UInt32]] = [:]
+    /// Roditelj snapshot diska; nealocirani grain-ovi se čitaju iz njega (od `parentOffset`).
+    var parent: DiskReader?
+    var parentOffset: UInt64 = 0
+
+    private func fromParent(_ index: UInt64) throws -> Data? {
+        try parent?.read(at: parentOffset + index * UInt64(unitSize), count: unitSize)
+    }
 
     init(file: RandomFile) throws {
         self.file = file
@@ -381,7 +503,7 @@ final class VMDKSparseExtent: DiskReader {
 
     override func readUnit(_ index: UInt64) throws -> Data? {
         let gdIndex = Int(index / UInt64(gtEntries))
-        guard gdIndex < gd.count, gd[gdIndex] != 0 else { return nil }
+        guard gdIndex < gd.count, gd[gdIndex] != 0 else { return try fromParent(index) }
         let gtSector = gd[gdIndex]
         let gt: [UInt32]
         if let c = gtCache[gtSector] { gt = c } else {
@@ -391,7 +513,8 @@ final class VMDKSparseExtent: DiskReader {
             gtCache[gtSector] = gt
         }
         let sector = gt[Int(index % UInt64(gtEntries))]
-        guard sector > 1 else { return nil }              // 0 = nealociran, 1 = nulti grain
+        if sector == 0 { return try fromParent(index) }   // nealociran (kod snapshot-a: roditelj)
+        if sector == 1 { return parent == nil ? nil : Data(count: unitSize) }   // nulti grain
         let off = UInt64(sector) * 512
         if compressed {
             // Grain marker: LBA (8 bajtova) + dužina (4), pa kompresovani podaci.

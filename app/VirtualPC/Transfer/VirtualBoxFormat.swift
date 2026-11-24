@@ -61,6 +61,9 @@ struct ForeignMachine {
     var cpus: Int = 1
     var memoryMB: Int = 1024
     var diskFile: String?          // ime/putanja fajla prvog hard diska
+    var diskUUID: String?          // .vbox: UUID diska u trenutnom stanju (može biti snapshot disk)
+    var media: [String: String] = [:]   // .vbox: UUID → putanja svih diskova (i snapshot-ova)
+    var snapshotCount = 0
     var diskCapacity: UInt64?      // bajtova
     var portForwards: [PortForward] = []
     var extraDisks = 0
@@ -135,6 +138,8 @@ enum VirtualBoxFormat {
     // MARK: .vbox
 
     /// .vbox (VirtualBox podešavanja VM-a). Vraća i putanju prvog diska kako je zapisana (često relativna).
+    /// Kod VM-a sa snapshot-ovima disk trenutnog stanja je diferencijalni disk u Snapshots/; njegov
+    /// lanac do osnovnog diska se spaja pri uvozu (vidi `media` i DiskOpener).
     static func parseVBox(_ data: Data) throws -> ForeignMachine {
         let root = try XMLNode.parse(data)
         guard let machine = root.name == "Machine" ? root : root.child("Machine") else {
@@ -143,23 +148,34 @@ enum VirtualBoxFormat {
         var m = ForeignMachine(name: machine["name"] ?? "Uvezena VM")
         apply(machine: machine, to: &m)
 
-        // Disk: prvi AttachedDevice type="HardDisk" → Image uuid → MediaRegistry/HardDisks.
-        var topLevel: [String: XMLNode] = [:]
-        var nested: [String: XMLNode] = [:]
-        for hd in machine.child("MediaRegistry")?.child("HardDisks")?.all("HardDisk") ?? [] {
-            if let id = hd["uuid"] { topLevel[id] = hd }
-            for child in hd.descendants("HardDisk") { if let id = child["uuid"] { nested[id] = child } }
+        // Svi diskovi iz MediaRegistry (snapshot diskovi su ugnježdeni u roditelja).
+        let registry = machine.child("MediaRegistry")?.child("HardDisks")
+        for hd in registry?.descendants("HardDisk") ?? [] {
+            if let id = DiskOpener.normalizeUUID(hd["uuid"]), let loc = hd["location"] { m.media[id] = loc }
         }
-        let attached = machine.descendants("AttachedDevice").filter { $0["type"] == "HardDisk" }
-        if let uuid = attached.first?.child("Image")?["uuid"] {
-            if nested[uuid] != nil {
-                throw TransferError.unsupported("VM ima snapshot-ove (disk je diferencijalni). U VirtualBox-u obriši snapshot-ove ili napravi Full Clone, pa uvezi.")
-            }
-            m.diskFile = topLevel[uuid]?["location"]
+        let firstBase = registry?.all("HardDisk").first?["location"]
+
+        // Disk trenutnog stanja: samo <Hardware> same mašine, ne i <Snapshot> elementi
+        // (oni dolaze pre njega u fajlu i imaju svoje, starije diskove).
+        // VirtualBox 7 drži StorageControllers u Hardware, stariji direktno u Machine.
+        let controllers = machine.child("Hardware")?.child("StorageControllers") ?? machine.child("StorageControllers")
+        let attached = (controllers?.descendants("AttachedDevice") ?? []).filter { $0["type"] == "HardDisk" }
+        if let uuid = DiskOpener.normalizeUUID(attached.first?.child("Image")?["uuid"]) {
+            m.diskUUID = uuid
+            m.diskFile = m.media[uuid]
         } else {
-            m.diskFile = topLevel.values.first?["location"]
+            m.diskFile = firstBase
         }
         m.extraDisks = max(0, attached.count - 1)
+
+        m.snapshotCount = machine.descendants("Snapshot").count
+        if m.snapshotCount > 0 {
+            let current = machine["currentSnapshot"].flatMap { cur in
+                machine.descendants("Snapshot").first { $0["uuid"] == cur }?["name"]
+            }
+            m.notes.append("VM ima \(m.snapshotCount) snapshot(a); uvozi se trenutno stanje"
+                           + (current.map { " (posle snapshot-a „\($0)”)" } ?? "") + ".")
+        }
         return m
     }
 

@@ -53,17 +53,26 @@ enum VMTransfer {
         }
         if let u = first("vbox") {
             let m = try VirtualBoxFormat.parseVBox(try Data(contentsOf: u))
-            return try plan(for: m, label: "VirtualBox (.vbox)", source: u, resolve: fileResolver(files, near: u))
+            let resolve = fileResolver(files, near: u)
+            let index = DiskIndex(files: files, resolve: resolve)
+            let byUUID: (String) -> RandomFile? = { id in m.media[id].flatMap(resolve) ?? index.file(for: id) }
+            return try plan(for: m, label: "VirtualBox (.vbox)", source: u, resolve: resolve, parentByUUID: byUUID)
         }
         let disks = files.filter { ["vdi", "vmdk", "qcow2", "qcow", "img", "raw"].contains(ext($0)) }
         // Kod podeljenog VMDK-a biramo deskriptor, a ne njegove delove (-flat, -s001...).
-        let main = disks.first { !isVMDKPart($0.lastPathComponent) } ?? disks.first
-        guard let disk = main else {
+        let candidates = disks.filter { !isVMDKPart($0.lastPathComponent) }
+        guard var disk = candidates.first ?? disks.first else {
             throw TransferError.unsupported("nisam našao VM ni disk. Podržano: .vpcvm, .ova, .ovf, .vbox, .vdi, .vmdk, .qcow2, .img")
         }
-        let name = disk.deletingPathExtension().lastPathComponent
+        let resolve = fileResolver(files, near: disk)
+        let index = DiskIndex(files: candidates, resolve: resolve)
+        // Izabran je osnovni disk zajedno sa snapshot diskovima (bez .vbox): uzimamo poslednji u lancu.
+        if let leaf = index.deepestLeaf() { disk = leaf }
+        var name = disk.deletingPathExtension().lastPathComponent
+        if name.hasPrefix("{"), let base = index.root(of: disk) { name = base.deletingPathExtension().lastPathComponent }
         let m = ForeignMachine(name: name, diskFile: disk.lastPathComponent)
-        return try plan(for: m, label: "disk (\(ext(disk)))", source: disk, resolve: fileResolver(files, near: disk))
+        return try plan(for: m, label: "disk (\(ext(disk)))", source: disk, resolve: resolve,
+                        parentByUUID: { index.file(for: $0) })
     }
 
     private static func analyzeNative(_ url: URL) throws -> ImportPlan {
@@ -96,7 +105,8 @@ enum VMTransfer {
     }
 
     private static func plan(for m: ForeignMachine, label: String, source: URL,
-                             resolve: @escaping (String) -> RandomFile?) throws -> ImportPlan {
+                             resolve: @escaping (String) -> RandomFile?,
+                             parentByUUID: ((String) -> RandomFile?)? = nil) throws -> ImportPlan {
         guard let diskName = m.diskFile else {
             throw TransferError.unsupported("VM nema hard disk")
         }
@@ -106,10 +116,14 @@ enum VMTransfer {
         guard let file = resolve(diskName) else {
             throw TransferError.missingFile("\(baseName(diskName)). Izaberi i disk (ili ceo folder VM-a) zajedno sa \(source.lastPathComponent).")
         }
-        let reader = try DiskOpener.open(file, resolve: resolve)
+        let reader = try DiskOpener.open(file, resolve: resolve, parentByUUID: parentByUUID)
         var config = VirtualBoxFormat.configuration(for: m)
         config.diskSizeGB = Int(max(1, ceilDiv(reader.virtualSize, UInt64(1) << 30)))
         var notes = m.notes
+        let chain = DiskOpener.chainLength(reader)
+        if chain > 1, reader is DifferencingDisk {
+            notes.append("Snapshot lanac od \(chain) diskova se spaja u jedan disk.")
+        }
         if m.extraDisks > 0 { notes.append("VM ima još \(m.extraDisks) disk(a); uvozi se samo prvi.") }
         // qcow2 bez backing fajla se kopira kakav jeste (brže); sve ostalo se konvertuje.
         var copyAsIs: URL?
@@ -147,6 +161,48 @@ enum VMTransfer {
         let n = name.lowercased()
         if n.hasSuffix("-flat.vmdk") { return true }
         return n.range(of: #"-[sf]\d{3}\.vmdk$"#, options: .regularExpression) != nil
+    }
+
+    /// UUID-ovi VDI/VMDK diskova među izabranim fajlovima (čita samo zaglavlja, lenjo).
+    final class DiskIndex {
+        private let files: [URL]
+        private let resolve: (String) -> RandomFile?
+        private lazy var entries: [(url: URL, uuid: String?, parent: String?)] = files.compactMap { u in
+            guard ["vdi", "vmdk"].contains(u.pathExtension.lowercased()),
+                  let f = try? RandomFile(url: u), let id = DiskOpener.identify(f, resolve: resolve) else { return nil }
+            return (u, id.uuid, id.parent)
+        }
+        init(files: [URL], resolve: @escaping (String) -> RandomFile?) { self.files = files; self.resolve = resolve }
+
+        func file(for uuid: String) -> RandomFile? {
+            entries.first { $0.uuid == uuid }.flatMap { try? RandomFile(url: $0.url) }
+        }
+
+        private func depth(_ e: (url: URL, uuid: String?, parent: String?)) -> Int {
+            var d = 0, cur = e.parent
+            while let p = cur, d < DiskOpener.maxChain, let next = entries.first(where: { $0.uuid == p }) {
+                d += 1; cur = next.parent
+            }
+            return d
+        }
+
+        /// Ako ima snapshot diskova: najdublji disk koji nije roditelj nijednom drugom (trenutno stanje).
+        func deepestLeaf() -> URL? {
+            guard entries.contains(where: { $0.parent != nil }) else { return nil }
+            let parents = Set(entries.compactMap { $0.parent })
+            let leaves = entries.filter { $0.uuid.map { !parents.contains($0) } ?? true }
+            return leaves.max { depth($0) < depth($1) }?.url
+        }
+
+        /// Osnovni disk lanca kome pripada `url` (za ime VM-a).
+        func root(of url: URL) -> URL? {
+            guard var cur = entries.first(where: { $0.url == url }) else { return nil }
+            var n = 0
+            while let p = cur.parent, n < DiskOpener.maxChain, let next = entries.first(where: { $0.uuid == p }) {
+                cur = next; n += 1
+            }
+            return cur.url
+        }
     }
 
     private static func fileResolver(_ files: [URL], near primary: URL) -> (String) -> RandomFile? {
