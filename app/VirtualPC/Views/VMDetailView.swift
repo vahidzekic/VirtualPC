@@ -2,59 +2,63 @@ import SwiftUI
 
 struct VMDetailView: View {
     let vm: VMConfiguration
+    /// Ekran ili konzola: čuva ga lista, pa izbor ostaje i posle okretanja telefona.
+    @Binding var showConsole: Bool
+    var onFullScreen: () -> Void = {}
     @EnvironmentObject var store: VMStore
     @EnvironmentObject var engine: VMEngineManager
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
-    @State private var showConsole = false
-    @State private var fullScreen = false
+    /// Specifikacija je podrazumevano sklopljena: na Duo-u (678×466 položeno) konzoli treba visina.
+    @AppStorage("vmDetailInfoExpanded") private var infoExpanded = false
 
     var body: some View {
         let state = engine.state(of: vm)
-        let wide = hSize == .regular
-        VStack(spacing: 12) {
-            // Na niskom ekranu (iPhone landscape) konzola dobija sav prostor.
-            if wide && vSize != .compact { VMInfoGrid(vm: vm) }
+        // Pravi iPad (regular u oba smera) ima mesta za sve; Duo i iPhone čuvaju visinu za ekran VM-a.
+        let roomy = hSize == .regular && vSize == .regular
+        VStack(spacing: 10) {
+            VMSummaryCard(vm: vm, state: state, expanded: roomy ? .constant(true) : $infoExpanded)
             if let port = vm.sshHostPort { SSHInfoView(port: port) }
-            HStack {
-                Text(state.label).font(.subheadline)
-                Spacer()
+            HStack(spacing: 10) {
+                if vm.isoFileName != nil && state == .stopped {
+                    Toggle("Sa CD-a", isOn: Binding(
+                        get: { vm.bootFromCD },
+                        set: { var v = vm; v.bootFromCD = $0; try? store.save(v) }))
+                    .toggleStyle(.button)
+                    .accessibilityHint("Pokreni sa instalacionog CD-a")
+                }
+                if vm.display == .graphical, engine.displays[vm.id] != nil {
+                    Picker("Prikaz", selection: $showConsole) {
+                        Text("Ekran").tag(false)
+                        Text("Konzola").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+                Spacer(minLength: 0)
                 if state == .running {
                     Button("Zaustavi", role: .destructive) { engine.stop(vm) }
                         .buttonStyle(.borderedProminent)
                 } else {
-                    Button("Pokreni") { engine.start(vm, store: store) }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(state == .starting || state == .stopping)
+                    Button { engine.start(vm, store: store) } label: {
+                        Label("Pokreni", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(state == .starting || state == .stopping)
                 }
             }
-            if vm.isoFileName != nil && state == .stopped {
-                Toggle("Pokreni sa CD-a (instalacija)", isOn: Binding(
-                    get: { vm.bootFromCD },
-                    set: { var v = vm; v.bootFromCD = $0; try? store.save(v) }))
-                .font(.subheadline)
-            }
-            if vm.display == .graphical, let display = engine.displays[vm.id] {
-                Picker("Prikaz", selection: $showConsole) {
-                    Text("Ekran").tag(false)
-                    Text("Konzola").tag(true)
-                }
-                .pickerStyle(.segmented)
-                if showConsole {
-                    ConsoleView(text: engine.consoleOutput[vm.id] ?? "",
-                                onSend: engine.canType(vm) ? { engine.sendToConsole(vm, $0) } : nil)
-                } else {
-                    VMDisplayView(session: display, onFullScreen: { fullScreen = true })
-                        .fullScreenCover(isPresented: $fullScreen) { VMFullScreenDisplay(session: display) }
-                }
+            .controlSize(.regular)
+            if vm.display == .graphical, let display = engine.displays[vm.id], !showConsole {
+                VMDisplayView(session: display, onFullScreen: onFullScreen)
             } else {
                 ConsoleView(text: engine.consoleOutput[vm.id] ?? "",
                             onSend: engine.canType(vm) ? { engine.sendToConsole(vm, $0) } : nil)
             }
         }
-        .padding(wide ? 24 : 16)
+        .padding(.horizontal, roomy ? 24 : 12)
+        .padding(.vertical, roomy ? 16 : 8)
         .navigationTitle(vm.name)
-        .navigationBarTitleDisplayMode(wide ? .large : .inline)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu {
                 ExportMenuItems(vm: vm)
@@ -63,6 +67,46 @@ struct VMDetailView: View {
             }
             .accessibilityIdentifier("exportMenu")
         }
+    }
+}
+
+/// Stanje i kratka specifikacija u jednom redu; dodir otvara punu specifikaciju.
+struct VMSummaryCard: View {
+    let vm: VMConfiguration
+    let state: VMState
+    @Binding var expanded: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                withAnimation(.snappy) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 10) {
+                    VMIcon(vm: vm, state: state, size: 34)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(state.label).font(.subheadline.weight(.semibold))
+                            .foregroundStyle(state == .stopped ? Color.primary : state.tint)
+                            .lineLimit(2)
+                        Text("\(vm.cpuCores) CPU · \(vm.memoryMB) MB · \(vm.diskSizeGB) GB")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(state.label), \(vm.cpuCores) CPU, \(vm.memoryMB) MB")
+            .accessibilityHint(expanded ? "Sakrij detalje" : "Prikaži detalje")
+            if expanded {
+                VMInfoGrid(vm: vm)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(10)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -87,10 +131,10 @@ struct ConsoleView: View {
                 .onChange(of: text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
                 .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             }
-            .padding(8)
-            .background(.black.opacity(0.9))
-            .foregroundStyle(.green)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .padding(10)
+            .background(Brand.night)
+            .foregroundStyle(Brand.cyan)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
             if let onSend {
                 HStack(spacing: 6) {
@@ -106,12 +150,15 @@ struct ConsoleView: View {
                             input = ""
                             focused = true
                         }
-                    Button("↵") { onSend(input + "\r"); input = "" }
+                    Button { onSend(input + "\r"); input = "" } label: { Image(systemName: "return") }
+                        .accessibilityLabel("Enter")
                     Button("Tab") { onSend(input + "\t"); input = "" }
                     Button("^C") { onSend("\u{03}") }
+                        .accessibilityLabel("Control C")
                 }
                 .buttonStyle(.bordered)
                 .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -136,7 +183,7 @@ struct VMInfoGrid: View {
                      vm.portForwards.map { "\($0.hostPort) → \($0.guestPort)" }.joined(separator: ", "))
             }
         }
-        .font(.callout)
+        .font(.footnote)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -150,22 +197,44 @@ struct SSHInfoView: View {
     private var command: String { "ssh -p \(port) ubuntu@\(ip ?? "<IP telefona>")" }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Image(systemName: "terminal")
+        // Uspravno na Duo-u (~360 pt) komanda i dugme ne staju u isti red.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 10) {
+                commandText
+                Spacer(minLength: 0)
+                copyButton
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                commandText
+                copyButton
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onAppear { ip = NetworkInfo.wifiIPv4() }
+    }
+
+    private var commandText: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "terminal").foregroundStyle(Color.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text(command).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                Text(command).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
+                    .fixedSize(horizontal: true, vertical: false)
                 Text(ip == nil ? "Telefon nije na Wi-Fi mreži" : "Sa Mac-a na istoj Wi-Fi mreži")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            Button(copied ? "Kopirano" : "Kopiraj") {
-                UIPasteboard.general.string = command
-                copied = true
-            }
-            .buttonStyle(.bordered)
         }
-        .padding(10)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .onAppear { ip = NetworkInfo.wifiIPv4() }
+    }
+
+    private var copyButton: some View {
+        Button {
+            UIPasteboard.general.string = command
+            copied = true
+        } label: {
+            Label(copied ? "Kopirano" : "Kopiraj", systemImage: copied ? "checkmark" : "doc.on.doc")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
     }
 }

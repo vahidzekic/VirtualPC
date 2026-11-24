@@ -95,7 +95,7 @@ struct VMFullScreenDisplay: View {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical)
                 }
-                .padding(.top, 52).padding(.trailing, 10)
+                .padding(8)  // overlay je već unutar sigurne zone (i desne kolone statusa na Duo-u)
                 .accessibilityLabel("Zatvori ceo ekran")
             }
             .statusBarHidden()

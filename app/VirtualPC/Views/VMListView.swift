@@ -1,61 +1,28 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Prilagodljiv raspored: na uskom ekranu (sklopljen telefon) lista pa detalji,
-/// na širokom ekranu (otvoren sklopivi iPhone, iPad, landscape) lista levo i VM desno.
+/// Glavni ekran. Raspored bira `AdaptiveRoot` prema stvarnoj veličini prozora:
+/// - jedna kolona (Duo uspravno, sklopljen telefon): lista, pa dodir otvara VM preko cele širine;
+/// - dve kolone (Duo položeno, iPad): lista levo, izabrani VM desno.
+/// Izbor VM-a, prikaz (ekran/konzola) i ceo ekran žive ovde, pa preživljavaju okretanje telefona.
 struct VMListView: View {
     @EnvironmentObject var store: VMStore
     @EnvironmentObject var engine: VMEngineManager
-    @State private var selection: VMConfiguration.ID?
     @EnvironmentObject var transfer: TransferCenter
+    @Environment(\.layoutMode) private var layout
+    @State private var selection: VMConfiguration.ID?
     @State private var showCreate = false
     @State private var showImport = false
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var consoleShown: Set<UUID> = []
+    @State private var fullScreen: FullScreenItem?
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            List(selection: $selection) {
-                Section {
-                    #if !NO_JIT
-                    JITRow(jit: engine.jit)
-                    #endif
-                }
-                Section("Virtuelne mašine") {
-                    if store.machines.isEmpty {
-                        Text("Nema VM-ova. Dodaj prvi sa +, ili ga uvezi (dugi pritisak na +).").foregroundStyle(.secondary)
-                    }
-                    ForEach(store.machines) { vm in
-                        VMRow(vm: vm, state: engine.state(of: vm)).tag(vm.id)
-                            .contextMenu { ExportMenuItems(vm: vm) }
-                    }
-                    .onDelete { idx in idx.map { store.machines[$0] }.forEach { try? store.delete($0) } }
-                }
-            }
-            .navigationTitle("VirtualPC")
-            .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
-            .toolbar {
-                Menu {
-                    Button { showCreate = true } label: { Label("Nova VM", systemImage: "plus") }
-                    Button { showImport = true } label: {
-                        Label("Uvezi (VirtualPC, VirtualBox…)", systemImage: "square.and.arrow.down")
-                    }
-                } label: {
-                    Image(systemName: "plus")
-                } primaryAction: {
-                    showCreate = true
-                }
-                .accessibilityIdentifier("addMenu")
-            }
-        } detail: {
-            if let vm = store.machines.first(where: { $0.id == selection }) {
-                VMDetailView(vm: vm)
-            } else {
-                ContentUnavailableView("Izaberi virtuelnu mašinu",
-                                       systemImage: "desktopcomputer",
-                                       description: Text("Ili napravi novu dugmetom +."))
+        Group {
+            switch layout {
+            case .single: singleColumn
+            case .split: twoColumns
             }
         }
-        .navigationSplitViewStyle(.balanced)
         .sheet(isPresented: $showCreate) { CreateVMView() }
         // Više fajlova ili ceo folder: .ovf/.vbox + diskovi, ili VirtualBox folder VM-a.
         .fileImporter(isPresented: $showImport, allowedContentTypes: UTType.vmImportTypes,
@@ -65,22 +32,215 @@ struct VMListView: View {
         .onChange(of: transfer.lastImported) { _, vm in
             if let vm { selection = vm.id }
         }
+        .onChange(of: store.machines.map(\.id)) { _, ids in
+            if let s = selection, !ids.contains(s) { selection = nil }
+        }
+        #if DEBUG
+        .task {
+            if let name = UIDemo.value("-uiSelect") {
+                try? await Task.sleep(for: .milliseconds(300))
+                selection = store.machines.first { $0.name == name }?.id
+            }
+        }
+        #endif
+        .fullScreenCover(item: $fullScreen) { item in
+            if let session = engine.displays[item.id] {
+                VMFullScreenDisplay(session: session)
+            } else {
+                FullScreenClosed()
+            }
+        }
+    }
+
+    // MARK: Rasporedi
+
+    /// Uspravno: NavigationStack čija putanja prati izbor, pa okretanje u položeno zadržava isti VM.
+    private var singleColumn: some View {
+        NavigationStack(path: Binding(get: { selection.map { [$0] } ?? [] },
+                                      set: { selection = $0.last })) {
+            machineList
+                .navigationDestination(for: VMConfiguration.ID.self) { id in detail(for: id) }
+        }
+    }
+
+    private var twoColumns: some View {
+        GeometryReader { geo in
+            HStack(spacing: 0) {
+                NavigationStack { machineList }
+                    .frame(width: min(max(geo.size.width * 0.36, 240), 320))
+                Divider().ignoresSafeArea()
+                NavigationStack { detail(for: selection) }
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    @ViewBuilder private func detail(for id: VMConfiguration.ID?) -> some View {
+        if let vm = store.machines.first(where: { $0.id == id }) {
+            VMDetailView(vm: vm,
+                         showConsole: Binding(get: { consoleShown.contains(vm.id) },
+                                              set: { if $0 { consoleShown.insert(vm.id) } else { consoleShown.remove(vm.id) } }),
+                         onFullScreen: { fullScreen = FullScreenItem(id: vm.id) })
+                .id(vm.id)
+        } else {
+            NoSelectionView(hasMachines: !store.machines.isEmpty,
+                            onCreate: { showCreate = true }, onImport: { showImport = true })
+        }
+    }
+
+    // MARK: Lista
+
+    private var machineList: some View {
+        List {
+            #if !NO_JIT
+            Section { JITRow(jit: engine.jit) }
+            #endif
+            Section {
+                if store.machines.isEmpty {
+                    EmptyMachinesRow(onCreate: { showCreate = true }, onImport: { showImport = true })
+                }
+                ForEach(store.machines) { vm in
+                    row(vm)
+                        .contextMenu { ExportMenuItems(vm: vm) }
+                }
+                .onDelete { idx in idx.map { store.machines[$0] }.forEach { try? store.delete($0) } }
+            } header: {
+                if !store.machines.isEmpty { Text("Virtuelne mašine") }
+            }
+        }
+        .navigationTitle("VirtualPC")
+        .toolbar {
+            Menu {
+                Button { showCreate = true } label: { Label("Nova VM", systemImage: "plus") }
+                Button { showImport = true } label: {
+                    Label("Uvezi (VirtualPC, VirtualBox…)", systemImage: "square.and.arrow.down")
+                }
+            } label: {
+                Image(systemName: "plus")
+            } primaryAction: {
+                showCreate = true
+            }
+            .accessibilityIdentifier("addMenu")
+        }
+    }
+
+    @ViewBuilder private func row(_ vm: VMConfiguration) -> some View {
+        let state = engine.state(of: vm)
+        switch layout {
+        case .single:
+            NavigationLink(value: vm.id) { VMRow(vm: vm, state: state) }
+        case .split:
+            let selected = selection == vm.id
+            Button { selection = vm.id } label: { VMRow(vm: vm, state: state) }
+                .buttonStyle(.plain)
+                .listRowBackground(selected ? Color.accentColor.opacity(0.18) : Color(.secondarySystemGroupedBackground))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+    }
+}
+
+private struct FullScreenItem: Identifiable {
+    let id: UUID
+}
+
+/// VM je ugašen dok je ekran bio preko celog prozora.
+private struct FullScreenClosed: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "display.trianglebadge.exclamationmark").font(.largeTitle)
+            Text("VM više ne radi.")
+            Button("Zatvori") { dismiss() }.buttonStyle(.borderedProminent)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Brand.night.ignoresSafeArea())
     }
 }
 
 private struct VMRow: View {
     let vm: VMConfiguration
     let state: VMState
+
+    private var archShort: String {
+        switch vm.architecture {
+        case .aarch64: "ARM64"
+        case .x86_64: "x86-64"
+        case .i386: "x86"
+        }
+    }
+
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "desktopcomputer").font(.title2)
-                .foregroundStyle(state == .running ? Color.green : Color.secondary)
-            VStack(alignment: .leading) {
-                Text(vm.name).font(.headline)
-                Text("\(vm.architecture.rawValue) · \(vm.cpuCores) CPU · \(vm.memoryMB) MB · \(state.label)")
-                    .font(.caption).foregroundStyle(.secondary)
+            VMIcon(vm: vm, state: state)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(vm.name).font(.headline).lineLimit(1)
+                Text("\(archShort) · \(vm.cpuCores) CPU · \(vm.memoryMB) MB")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(state.shortLabel)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(state == .stopped ? Color.secondary : state.tint)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Prazna lista: logo i dva jasna dugmeta umesto skrivenog dugog pritiska na +.
+private struct EmptyMachinesRow: View {
+    let onCreate: () -> Void
+    let onImport: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image("LaunchLogo").resizable().scaledToFit().frame(width: 64, height: 64)
+                .accessibilityHidden(true)
+            Text("Još nema virtuelnih mašina").font(.headline)
+            Text("Napravi novu iz šablona (Ubuntu, Windows) ili uvezi VM iz VirtualBox-a ili drugog uređaja.")
+                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            ViewThatFits(in: .horizontal) {
+                HStack { buttons }
+                VStack { buttons }
             }
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button(action: onCreate) { Label("Nova VM", systemImage: "plus") }
+            .buttonStyle(.borderedProminent)
+        Button(action: onImport) { Label("Uvezi…", systemImage: "square.and.arrow.down") }
+            .buttonStyle(.bordered)
+    }
+}
+
+/// Desna kolona dok nijedan VM nije izabran.
+private struct NoSelectionView: View {
+    let hasMachines: Bool
+    let onCreate: () -> Void
+    let onImport: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image("LaunchLogo").resizable().scaledToFit().frame(width: 88, height: 88)
+                .accessibilityHidden(true)
+            Text(hasMachines ? "Izaberi virtuelnu mašinu" : "Dobrodošao u VirtualPC")
+                .font(.title3.weight(.semibold))
+            Text(hasMachines ? "Lista je levo. Ili napravi novu." : "Napravi prvu virtuelnu mašinu ili uvezi postojeću.")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            HStack {
+                Button(action: onCreate) { Label("Nova VM", systemImage: "plus") }
+                    .buttonStyle(.borderedProminent)
+                Button(action: onImport) { Label("Uvezi…", systemImage: "square.and.arrow.down") }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

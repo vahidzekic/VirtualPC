@@ -17,9 +17,20 @@ struct ImportVMView: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Fajl", value: plan.sourceName)
-                    LabeledContent("Format", value: plan.formatLabel)
-                    LabeledContent("Disk", value: "\(config.diskSizeGB) GB")
+                    HStack(spacing: 12) {
+                        Image(systemName: icon)
+                            .font(.title2).foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Brand.gradient, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(plan.sourceName).font(.headline)
+                                .lineLimit(2).truncationMode(.middle)
+                            Text("\(plan.formatLabel) · disk \(config.diskSizeGB) GB")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
                 } footer: {
                     if plan.formatLabel != "VirtualPC" {
                         Text("Disk se konvertuje u qcow2. Prazan prostor se ne kopira, pa novi fajl zauzima samo onoliko koliko je stvarno upisano.")
@@ -49,10 +60,15 @@ struct ImportVMView: View {
                     }
                 }
                 if config.memoryMB > maxMemoryMB {
-                    Text("VM traži \(config.memoryMB) MB, a telefon može da da najviše \(maxMemoryMB) MB. Smanji RAM.")
+                    Label("VM traži \(config.memoryMB) MB, a telefon može da da najviše \(maxMemoryMB) MB. Uvoz će smanjiti RAM na \(maxMemoryMB) MB.",
+                          systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
-                ForEach(plan.notes, id: \.self) { Text($0).foregroundStyle(.secondary) }
+                if !plan.notes.isEmpty {
+                    Section("Napomene") {
+                        ForEach(plan.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                }
             }
             .navigationTitle("Uvoz VM-a")
             .navigationBarTitleDisplayMode(.inline)
@@ -72,6 +88,14 @@ struct ImportVMView: View {
     }
 
     private var maxMemoryMB: Int { max(512, Int(ProcessInfo.processInfo.physicalMemory / 1_048_576 / 2)) }
+
+    private var icon: String {
+        switch plan.formatLabel {
+        case "VirtualPC": "desktopcomputer"
+        case let f where f.contains("OVA"): "shippingbox"
+        default: "externaldrive"
+        }
+    }
 }
 
 /// Kartica sa napretkom dugog uvoza/izvoza.
@@ -81,9 +105,9 @@ struct TransferProgressCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(job.title).font(.headline)
+            Text(job.title).font(.headline).lineLimit(2).truncationMode(.middle)
             if let p = job.progress {
-                ProgressView(value: p)
+                ProgressView(value: p).tint(Brand.violet)
                 Text("\(Int(p * 100))%").font(.caption).foregroundStyle(.secondary)
             } else {
                 ProgressView()
@@ -96,9 +120,10 @@ struct TransferProgressCard: View {
         }
         .padding(16)
         .frame(maxWidth: 420)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .shadow(radius: 12)
-        .padding()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 }
 
@@ -116,28 +141,42 @@ struct ExportDoneView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Label(url.lastPathComponent, systemImage: isOVA ? "shippingbox" : "desktopcomputer")
-                    .font(.headline)
-                Text(size).foregroundStyle(.secondary)
-                Text(isOVA
-                     ? "U VirtualBox-u: File → Import Appliance… i izaberi ovaj fajl."
-                     : "Na drugom uređaju otvori fajl u VirtualPC-u (ili Uvezi u listi VM-ova).")
-                Text("Fajl je sačuvan u Files → Na mom iPhone-u → VirtualPC → Exports.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                ShareLink(item: url) {
-                    Label("Podeli ili sačuvaj…", systemImage: "square.and.arrow.up")
-                        .frame(maxWidth: .infinity)
+            // Položeno na Duo-u visina je ~466 pt, pa sadržaj mora moći da se pomera.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 12) {
+                        Image(systemName: isOVA ? "shippingbox" : "desktopcomputer")
+                            .font(.title2).foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Brand.gradient, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(url.lastPathComponent).font(.headline)
+                                .lineLimit(2).truncationMode(.middle)
+                            Text(size).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(isOVA
+                         ? "U VirtualBox-u: File → Import Appliance… i izaberi ovaj fajl."
+                         : "Na drugom uređaju otvori fajl u VirtualPC-u (ili Uvezi u listi VM-ova).")
+                    Text("Fajl je sačuvan u Files → Na mom iPhone-u → VirtualPC → Exports.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    ShareLink(item: url) {
+                        Label("Podeli ili sačuvaj…", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    Button("Obriši izvezeni fajl", role: .destructive) {
+                        transfer.deleteExport(url)
+                        dismiss()
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                Button("Obriši izvezeni fajl", role: .destructive) {
-                    transfer.deleteExport(url)
-                    dismiss()
-                }
+                .padding()
+                .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity)
-                Spacer()
             }
-            .padding()
             .navigationTitle("Izvezeno")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Gotovo") { dismiss() } } }
