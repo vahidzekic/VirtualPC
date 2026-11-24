@@ -7,7 +7,7 @@ final class SSHTests: XCTestCase {
         sleep(1)
         let pred = NSPredicate(format: "label CONTAINS[c] 'add' OR label CONTAINS[c] 'dodaj' OR identifier == 'plus' OR label == 'plus'")
         app.buttons.matching(pred).firstMatch.tap()
-        let tpl = app.buttons["Šablon: Ubuntu Server sa SSH-om"]
+        let tpl = app.buttons["Šablon: Ubuntu Server iz ISO-a"]
         XCTAssertTrue(tpl.waitForExistence(timeout: 5))
         tpl.tap()
         app.buttons["Napravi"].tap()

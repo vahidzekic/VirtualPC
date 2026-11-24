@@ -59,13 +59,15 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
     var baseImageFileName: String?
     /// cloud-init NoCloud seed (ISO sa labelom "cidata": korisnik, lozinka, SSH) u folderu VM-a.
     var seedFileName: String?
+    /// Korisnik koga je napravio cloud-init (za tačnu ssh komandu). nil = "ubuntu".
+    var sshUser: String?
     var createdAt = Date()
 
     static let diskFileName = "disk.qcow2"
 
     enum CodingKeys: String, CodingKey {
         case id, name, architecture, cpuCores, memoryMB, diskSizeGB, isoFileName, display,
-             portForwards, keepRunningInBackground, hardware, bootFromCD, baseImageFileName, seedFileName, createdAt
+             portForwards, keepRunningInBackground, hardware, bootFromCD, baseImageFileName, seedFileName, sshUser, createdAt
     }
 
     init(id: UUID = UUID(), name: String, architecture: VMArchitecture = .aarch64, cpuCores: Int = 2,
@@ -100,6 +102,7 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
                   baseImageFileName: try c.decodeIfPresent(String.self, forKey: .baseImageFileName),
                   seedFileName: try c.decodeIfPresent(String.self, forKey: .seedFileName),
                   createdAt: try c.decode(Date.self, forKey: .createdAt))
+        sshUser = try c.decodeIfPresent(String.self, forKey: .sshUser)
     }
 
     /// Port za SSH sa Mac-a, ako postoji pravilo za gost port 22.

@@ -38,7 +38,7 @@
 | 🖥️ **Real VMs** | Full system emulation with QEMU (`aarch64` first, `x86_64` later), qcow2 disks and ISO boot. |
 | ⚡ **JIT when available** | Uses TCG with JIT for near-native speed when the app is launched with a debugger (StikDebug), and falls back to the TCI interpreter otherwise. |
 | 🔌 **SSH from your Mac** | Built-in port forwarding (for example phone `2222` → VM `22`). The app shows the exact `ssh` command to copy. |
-| 📦 **One-tap templates** | "Ubuntu Server with SSH" preset with sensible CPU, RAM, disk and network settings. |
+| 📦 **One-tap templates** | "Ubuntu Server in a few taps": downloads the official cloud image, creates your user and opens SSH on port 2222. |
 | 🌙 **Keeps running** | Optional background mode so the VM keeps serving while you switch apps. |
 | 📱 **Adaptive layout** | One column on a phone, list and VM side by side on large and unfolded screens. |
 
@@ -115,17 +115,22 @@ The app's `QEMURunner.swift` expects `Frameworks/libqemu-aarch64-softmmu.dylib` 
 
 ## Your first VM: Ubuntu Server over SSH
 
-1. Download the **Ubuntu Server ARM64** ISO and copy it to the phone (Files app → VirtualPC).
-2. In VirtualPC tap **+**, then **Šablon: Ubuntu Server sa SSH-om** (Ubuntu Server with SSH template).
-3. Pick the ISO, keep the port forward **2222 → 22**, and tap **Napravi** (Create).
-4. Enable JIT through StikDebug, then tap **Pokreni** (Start) and install Ubuntu from the console. Enable OpenSSH during setup.
-5. On your Mac, on the same Wi-Fi network:
+The quickest way takes a few taps and no installer:
+
+1. In VirtualPC tap **+**, then **Ubuntu Server u par klikova** (Ubuntu Server in a few taps).
+2. Pick Ubuntu 24.04 or 22.04, set a user name and password (default `vahid` / `virtualpc`) and optionally paste your Mac's SSH public key (`pbcopy < ~/.ssh/id_ed25519.pub`).
+3. Tap **Napravi** (Create). The app downloads the official Ubuntu Server ARM64 cloud image from cloud-images.ubuntu.com (about 600 MB, verified against `SHA256SUMS` and cached for the next VM), builds a cloud-init seed on the phone and starts the VM with port forward **2222 → 22**.
+4. When the console prints `VIRTUALPC cloud-init finished`, the VM screen shows **SSH je spreman** (SSH is ready). On your Mac, on the same Wi-Fi network:
 
    ```sh
-   ssh -p 2222 ubuntu@<phone-ip>
+   ssh -p 2222 vahid@<phone-ip>
    ```
 
    The exact command, with the phone's IP, is shown on the VM screen with a **Kopiraj** (Copy) button.
+
+The first boot without JIT takes several minutes, later boots are faster. The disk is a 16 GB qcow2 overlay on top of the cloud image, and cloud-init grows the root partition to fill it.
+
+Prefer the classic installer? Use **Šablon: Ubuntu Server iz ISO-a** (Ubuntu Server from ISO) on the **Nova VM** screen, pick the Ubuntu Server ARM64 ISO and install from the console.
 
 ## Project layout
 
@@ -148,6 +153,7 @@ The app's `QEMURunner.swift` expects `Frameworks/libqemu-aarch64-softmmu.dylib` 
 
 - [x] SwiftUI VM manager with adaptive split layout
 - [x] qcow2 disks, ISO import, Ubuntu Server template
+- [x] Ubuntu Server in a few taps (cloud image + cloud-init seed made on the phone)
 - [x] Port forwarding and SSH command helper
 - [ ] QEMU iOS build linked into the app
 - [ ] JIT through StikDebug on iOS 27 (TXM)
