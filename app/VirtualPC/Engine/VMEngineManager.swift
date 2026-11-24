@@ -195,7 +195,17 @@ final class VMEngineManager: ObservableObject {
     func canType(_ vm: VMConfiguration) -> Bool { realRunning.contains(vm.id) && state(of: vm) == .running }
 
     private func startSimulated(_ vm: VMConfiguration, display: VNCSession?) {
+        #if DEBUG
+        // Test ekrana bez QEMU-a u aplikaciji: QEMU na Mac-u sa "-vnc unix:<putanja>", a simulator
+        // se pokrene sa argumentom "-VNCTestSocket <putanja>" (simulator vidi fajlove Mac-a).
+        if let path = UserDefaults.standard.string(forKey: "VNCTestSocket") {
+            display?.connect(socket: URL(fileURLWithPath: path))
+        } else {
+            display?.markUnavailable("Simulacija: QEMU još nije ugrađen")
+        }
+        #else
         display?.markUnavailable("Simulacija: QEMU još nije ugrađen")
+        #endif
         Task {
             try? await Task.sleep(for: .seconds(1))
             states[vm.id] = .running
