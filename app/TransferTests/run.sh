@@ -60,7 +60,7 @@ D4=$($V import $W/vms out/export.ova); echo "ova re-import -> $D4"; echo "disk $
 if [[ -f vbox-fixtures.tgz ]]; then
   echo "== VirtualBox snapshot lanci (fixture-i napravljeni pravim VirtualBox-om, make-vbox-fixtures.sh)"
   tar xzf vbox-fixtures.tgz -C "$W"; X=$W/vbox; E=$X/expected.txt; cat "$E"
-  SNAP_LEAF=$(grep -o 'Image uuid="{[^}]*}' "$X/SnapVM/SnapVM.vbox" | tail -1 | cut -d'{' -f2)
+  SNAP_LEAF=$(grep -o 'Image uuid="{[^}]*}' "$X/SnapVM/SnapVM.vbox" | tail -1 | cut -d'{' -f2 | tr -d '}')
   check "VDI lanac direktno" "$(expect snapvm-current $E)" "$($V sha "$X/SnapVM/Snapshots/{$SNAP_LEAF}.vdi")"
   D=$($V import $W/vms "$X/SnapVM/SnapVM.vbox" "$X/SnapVM"); echo "SnapVM .vbox -> $D"; cat "$D/config.json"; echo
   check "SnapVM .vbox uvoz" "$(expect snapvm-current $E)" "$($V sha "$D/disk.qcow2")"
