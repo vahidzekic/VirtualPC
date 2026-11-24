@@ -4,6 +4,8 @@ import Foundation
 @MainActor
 final class VMStore: ObservableObject {
     @Published private(set) var machines: [VMConfiguration] = []
+    /// Poslednji VM napravljen šablonom (lista ga odmah selektuje).
+    @Published var lastCreatedID: UUID?
 
     let root: URL = {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -52,6 +54,22 @@ final class VMStore: ObservableObject {
         }
         try save(vm)
         try ensureDisk(for: vm)
+    }
+
+    /// Novi VM čije fajlove (npr. cloud image + seed) postavlja `prepare` u folder VM-a, pre diska.
+    /// Ako nešto ne uspe, folder se briše, pa u listi ne ostaje polovičan VM.
+    func create(_ vm: VMConfiguration, prepare: (URL) throws -> Void) throws {
+        let dir = folder(for: vm)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        do {
+            try prepare(dir)
+            try save(vm)
+            try ensureDisk(for: vm)
+        } catch {
+            try? FileManager.default.removeItem(at: dir)
+            reload()
+            throw error
+        }
     }
 
     func save(_ vm: VMConfiguration) throws {

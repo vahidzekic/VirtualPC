@@ -32,7 +32,11 @@ struct VMDetailView: View {
         let state = engine.state(of: vm)
         VStack(spacing: 10) {
             VMSummaryCard(vm: vm, state: state, expanded: roomy ? .constant(true) : $infoExpanded)
-            if let port = vm.sshHostPort { SSHInfoView(port: port) }
+            if let port = vm.sshHostPort {
+                SSHInfoView(port: port, user: vm.sshUser ?? "ubuntu",
+                            ready: state == .running && vm.seedFileName != nil
+                                && (engine.consoleOutput[vm.id] ?? "").contains(CloudInit.readyMarker))
+            }
             HStack(spacing: 10) {
                 if vm.isoFileName != nil && state == .stopped {
                     Toggle("Sa CD-a", isOn: Binding(
@@ -198,10 +202,13 @@ struct VMInfoGrid: View {
 /// Pokazuje tačnu ssh komandu za Mac: IP telefona na Wi-Fi mreži i prosleđeni port.
 struct SSHInfoView: View {
     let port: Int
+    var user = "ubuntu"
+    /// cloud-init je završio (VM sa seed-om): SSH sigurno radi.
+    var ready = false
     @State private var ip = NetworkInfo.wifiIPv4()
     @State private var copied = false
 
-    private var command: String { "ssh -p \(port) ubuntu@\(ip ?? "<IP telefona>")" }
+    private var command: String { "ssh -p \(port) \(user)@\(ip ?? "<IP telefona>")" }
 
     var body: some View {
         // Uspravno na Duo-u (~360 pt) komanda i dugme ne staju u isti red.
@@ -228,8 +235,13 @@ struct SSHInfoView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(command).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
                     .fixedSize(horizontal: true, vertical: false)
-                Text(ip == nil ? "Telefon nije na Wi-Fi mreži" : "Sa Mac-a na istoj Wi-Fi mreži")
-                    .font(.caption).foregroundStyle(.secondary)
+                if ready {
+                    Label("SSH je spreman", systemImage: "checkmark.circle.fill")
+                        .font(.caption).foregroundStyle(.green)
+                } else {
+                    Text(ip == nil ? "Telefon nije na Wi-Fi mreži" : "Sa Mac-a na istoj Wi-Fi mreži")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }

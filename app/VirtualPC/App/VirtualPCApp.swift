@@ -5,6 +5,7 @@ struct VirtualPCApp: App {
     @StateObject private var store = VMStore()
     @StateObject private var engine = VMEngineManager()
     @StateObject private var transfer = TransferCenter()
+    @StateObject private var ubuntu = UbuntuCloudInstaller()
 
     /// Za testiranje bez dodira (npr. `xcrun devicectl device process launch ... -- -autostart "Alpine"`):
     /// pokreće VM sa tim ID-jem ili imenom odmah po otvaranju aplikacije.
@@ -29,6 +30,7 @@ struct VirtualPCApp: App {
             .environmentObject(store)
             .environmentObject(engine)
             .environmentObject(transfer)
+            .environmentObject(ubuntu)
             .task {
                 #if DEBUG
                 UIDemo.setUp(store: store, transfer: transfer)

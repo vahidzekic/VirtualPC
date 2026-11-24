@@ -13,6 +13,7 @@ struct VMListView: View {
     @State private var selection: VMConfiguration.ID?
     @State private var showCreate = false
     @State private var showImport = false
+    @State private var showUbuntu = false
     @State private var consoleShown: Set<UUID> = []
     @State private var fullScreen: FullScreenItem?
 
@@ -24,6 +25,14 @@ struct VMListView: View {
             }
         }
         .sheet(isPresented: $showCreate) { CreateVMView() }
+        .sheet(isPresented: $showUbuntu) {
+            NavigationStack {
+                UbuntuQuickSetupView(onFinish: { showUbuntu = false })
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Zatvori") { showUbuntu = false } }
+                    }
+            }
+        }
         // Više fajlova ili ceo folder: .ovf/.vbox + diskovi, ili VirtualBox folder VM-a.
         .fileImporter(isPresented: $showImport, allowedContentTypes: UTType.vmImportTypes,
                       allowsMultipleSelection: true) { result in
@@ -31,6 +40,9 @@ struct VMListView: View {
         }
         .onChange(of: transfer.lastImported) { _, vm in
             if let vm { selection = vm.id }
+        }
+        .onChange(of: store.lastCreatedID) { _, id in
+            if let id { selection = id }
         }
         .onChange(of: store.machines.map(\.id)) { _, ids in
             if let s = selection, !ids.contains(s) { selection = nil }
@@ -84,7 +96,8 @@ struct VMListView: View {
                 .id(vm.id)
         } else {
             NoSelectionView(hasMachines: !store.machines.isEmpty,
-                            onCreate: { showCreate = true }, onImport: { showImport = true })
+                            onCreate: { showCreate = true }, onImport: { showImport = true },
+                            onUbuntu: { showUbuntu = true })
         }
     }
 
@@ -99,7 +112,8 @@ struct VMListView: View {
             Section {
                 // U dve kolone desna strana već prikazuje dobrodošlicu, pa je ovde ne ponavljamo.
                 if store.machines.isEmpty && layout == .single {
-                    EmptyMachinesRow(onCreate: { showCreate = true }, onImport: { showImport = true })
+                    EmptyMachinesRow(onCreate: { showCreate = true }, onImport: { showImport = true },
+                                     onUbuntu: { showUbuntu = true })
                 }
                 ForEach(store.machines) { vm in
                     row(vm)
@@ -125,6 +139,9 @@ struct VMListView: View {
         .navigationBarTitleDisplayMode(layout == .split ? .inline : .automatic)
         .toolbar {
             Menu {
+                Button { showUbuntu = true } label: {
+                    Label("Ubuntu Server u par klikova", systemImage: "bolt.horizontal.circle")
+                }
                 Button { showCreate = true } label: { Label("Nova VM", systemImage: "plus") }
                 Button { showImport = true } label: {
                     Label("Uvezi (VirtualPC, VirtualBox…)", systemImage: "square.and.arrow.down")
@@ -207,6 +224,7 @@ private struct VMRow: View {
 private struct EmptyMachinesRow: View {
     let onCreate: () -> Void
     let onImport: () -> Void
+    let onUbuntu: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
@@ -219,6 +237,10 @@ private struct EmptyMachinesRow: View {
                 HStack { buttons }
                 VStack { buttons }
             }
+            Button(action: onUbuntu) {
+                Label("Ubuntu Server u par klikova", systemImage: "bolt.horizontal.circle.fill")
+            }
+            .font(.callout)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
@@ -237,6 +259,7 @@ private struct NoSelectionView: View {
     let hasMachines: Bool
     let onCreate: () -> Void
     let onImport: () -> Void
+    let onUbuntu: () -> Void
 
     var body: some View {
         VStack(spacing: 14) {
@@ -251,6 +274,12 @@ private struct NoSelectionView: View {
                     .buttonStyle(.borderedProminent)
                 Button(action: onImport) { Label("Uvezi…", systemImage: "square.and.arrow.down") }
                     .buttonStyle(.bordered)
+            }
+            if !hasMachines {
+                Button(action: onUbuntu) {
+                    Label("Ubuntu Server u par klikova", systemImage: "bolt.horizontal.circle.fill")
+                }
+                .font(.callout)
             }
         }
         .padding(24)
