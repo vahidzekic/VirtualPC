@@ -74,7 +74,7 @@ private struct VMRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "desktopcomputer").font(.title2)
-                .foregroundStyle(state == .running ? Color.green : Color.secondary)
+                .foregroundStyle(state == .running ? Color.green : state == .paused ? Color.orange : Color.secondary)
             VStack(alignment: .leading) {
                 Text(vm.name).font(.headline)
                 Text("\(vm.architecture.rawValue) · \(vm.cpuCores) CPU · \(vm.memoryMB) MB · \(state.label)")

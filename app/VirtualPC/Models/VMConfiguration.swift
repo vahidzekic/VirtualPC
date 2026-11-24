@@ -59,13 +59,17 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
     var baseImageFileName: String?
     /// cloud-init NoCloud seed (ISO sa labelom "cidata": korisnik, lozinka, SSH) u folderu VM-a.
     var seedFileName: String?
+    /// Snapshot-ovi obrisani dok je VM bio ugašen. Bez QEMU-a ne možemo bezbedno da menjamo qcow2,
+    /// pa ih QEMU briše (delvm) odmah po sledećem pokretanju, a do tada se ne prikazuju.
+    var pendingSnapshotDeletes: [String] = []
     var createdAt = Date()
 
     static let diskFileName = "disk.qcow2"
 
     enum CodingKeys: String, CodingKey {
         case id, name, architecture, cpuCores, memoryMB, diskSizeGB, isoFileName, display,
-             portForwards, keepRunningInBackground, hardware, bootFromCD, baseImageFileName, seedFileName, createdAt
+             portForwards, keepRunningInBackground, hardware, bootFromCD, baseImageFileName, seedFileName,
+             pendingSnapshotDeletes, createdAt
     }
 
     init(id: UUID = UUID(), name: String, architecture: VMArchitecture = .aarch64, cpuCores: Int = 2,
@@ -73,13 +77,14 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
          display: VMDisplayMode = .serialConsole, portForwards: [PortForward] = [],
          keepRunningInBackground: Bool = true, hardware: VMHardwareProfile = .modern,
          bootFromCD: Bool = true, baseImageFileName: String? = nil, seedFileName: String? = nil,
-         createdAt: Date = Date()) {
+         pendingSnapshotDeletes: [String] = [], createdAt: Date = Date()) {
         self.id = id; self.name = name; self.architecture = architecture; self.cpuCores = cpuCores
         self.memoryMB = memoryMB; self.diskSizeGB = diskSizeGB; self.isoFileName = isoFileName
         self.display = display; self.portForwards = portForwards
         self.keepRunningInBackground = keepRunningInBackground; self.hardware = hardware
         self.bootFromCD = bootFromCD; self.createdAt = createdAt
         self.baseImageFileName = baseImageFileName; self.seedFileName = seedFileName
+        self.pendingSnapshotDeletes = pendingSnapshotDeletes
     }
 
     /// VM-ovi sačuvani pre dodavanja mreže nemaju nova polja, pa ih čitamo sa podrazumevanim vrednostima.
@@ -99,6 +104,7 @@ struct VMConfiguration: Codable, Identifiable, Hashable {
                   bootFromCD: try c.decodeIfPresent(Bool.self, forKey: .bootFromCD) ?? true,
                   baseImageFileName: try c.decodeIfPresent(String.self, forKey: .baseImageFileName),
                   seedFileName: try c.decodeIfPresent(String.self, forKey: .seedFileName),
+                  pendingSnapshotDeletes: try c.decodeIfPresent([String].self, forKey: .pendingSnapshotDeletes) ?? [],
                   createdAt: try c.decode(Date.self, forKey: .createdAt))
     }
 
@@ -138,14 +144,19 @@ struct PortForward: Codable, Hashable, Identifiable {
 }
 
 enum VMState: Equatable {
-    case stopped, starting, running, stopping
+    case stopped, starting, running, paused, stopping
     case failed(String)
+
+    /// QEMU radi (gost se izvršava ili je pauziran): tada rade snapshot-ovi i čuvanje stanja.
+    var isActive: Bool { self == .running || self == .paused }
+    var isFailed: Bool { if case .failed = self { true } else { false } }
 
     var label: String {
         switch self {
         case .stopped: "Zaustavljen"
         case .starting: "Pokreće se"
         case .running: "Radi"
+        case .paused: "Pauziran"
         case .stopping: "Zaustavlja se"
         case .failed(let m): "Greška: \(m)"
         }
