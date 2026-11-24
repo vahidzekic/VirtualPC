@@ -7,8 +7,8 @@
 #   TestFlight (Release, bez JIT-a): QEMU_OUT="$PWD/QEMU-TCI" Scripts/embed-qemu.sh ~/VirtualPC-qemu/qemu/dist/ios-tci-arm64
 #
 # Svaki <dist> ima lib/ (libqemu-*-softmmu.dylib + zavisnosti) i share/qemu. Varijanta se prepoznaje sama:
-#   ima simbol qemu_ios_set_jit_region -> JIT  -> Frameworks/libqemu-<arch>-softmmu.dylib
-#   nema ga                            -> TCI  -> Frameworks/libqemu-<arch>-softmmu-tci.dylib
+#   <dist>/VARIANT = JIT|TCI, inače "tci" u imenu foldera -> TCI, inače simbol qemu_ios_set_jit_region -> JIT
+#   JIT -> Frameworks/libqemu-<arch>-softmmu.dylib,  TCI -> Frameworks/libqemu-<arch>-softmmu-tci.dylib
 # Zavisnosti su iste za obe varijante i dele se. Rezultat ide u app/QEMU/ (gitignored):
 #   QEMU/Frameworks/*.dylib   install name -> @rpath
 #   QEMU/qemu/                share/qemu (BIOS-i, keymaps) -> -L <bundle>/qemu
@@ -56,9 +56,21 @@ copy_with_deps() {   # $1 = putanja, $2 = ime u Frameworks/, $3 = lib/ folder
 for DIST in "$@"; do
   LIB="$DIST/lib"
   ls "$LIB"/libqemu-*-softmmu.dylib >/dev/null 2>&1 || { echo "Nema libqemu-*-softmmu.dylib u $LIB" >&2; exit 1; }
+  # Varijanta: <dist>/VARIANT (JIT|TCI), pa "tci" u imenu dist foldera, pa simbol.
+  # Simbol sam više nije dovoljan: od 2d00aa0 ga izvozi i TCI build (no-op).
+  if [[ -f "$DIST/VARIANT" ]]; then
+    variant="$(tr -d '[:space:]' < "$DIST/VARIANT" | tr '[:lower:]' '[:upper:]')"
+  elif [[ "$(basename "$DIST")" == *tci* ]]; then
+    variant=TCI
+  elif nm -gU "$(ls "$LIB"/libqemu-*-softmmu.dylib | head -1)" 2>/dev/null | grep -q '_qemu_ios_set_jit_region$'; then
+    variant=JIT
+  else
+    variant=TCI
+  fi
+  [[ "$variant" == JIT || "$variant" == TCI ]] || { echo "Nepoznat VARIANT u $DIST: $variant" >&2; exit 1; }
   for q in "$LIB"/libqemu-*-softmmu.dylib; do
     base="$(basename "$q" .dylib)"
-    if nm -gU "$q" 2>/dev/null | grep -q '_qemu_ios_set_jit_region$'; then
+    if [[ "$variant" == JIT ]]; then
       name="$base.dylib"; kind=JIT
     else
       name="$base-tci.dylib"; kind=TCI

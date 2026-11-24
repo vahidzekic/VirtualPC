@@ -36,7 +36,7 @@
 
 ## Zvuk
 
-Isto kao kod Win98: audiodev je `none`, a zvuk ide kroz VNC do aplikacije (`-vnc ...,audiodev=snd0`).
+Isto kao kod Win98 (vidi [Audio.md](Audio.md)): nativni `coreaudio` audiodev, a sa starijim QEMU build-om zvuk ide kroz VNC.
 
 ## Saveti
 

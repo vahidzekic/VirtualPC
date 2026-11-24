@@ -36,6 +36,32 @@ final class QEMURunner {
         path("libqemu-\(arch)-softmmu.dylib") != nil || path("libqemu-\(arch)-softmmu-tci.dylib") != nil
     }
 
+    /// Ima li QEMU build nativni iOS zvuk (audiodev "coreaudio" preko RemoteIO, qemu/patches/qemu-ios-coreaudio.patch).
+    /// Stariji build-ovi ga nemaju; tada zvuk ide kroz VNC. dlopen je ovde bezbedan: biblioteka se samo učita
+    /// (isti handle kasnije koristi run), a QEMU se ne pokreće.
+    static func hasNativeAudio(_ variant: Variant?) -> Bool {
+        guard let variant, let handle = dlopen(variant.path, RTLD_NOW) else { return false }
+        return dlsym(handle, "qemu_ios_audio_set_muted") != nil
+    }
+
+    private static func audioSymbol(_ name: String) -> UnsafeMutableRawPointer? {
+        dlsym(UnsafeMutableRawPointer(bitPattern: -2), name)   // RTLD_DEFAULT: već učitan libqemu
+    }
+
+    /// Dugme za zvuk u ekranu VM-a: gost nastavlja da svira normalnom brzinom, samo se ne čuje.
+    static func setNativeAudioMuted(_ muted: Bool) {
+        guard let sym = audioSymbol("qemu_ios_audio_set_muted") else { return }
+        typealias SetMuted = @convention(c) (Bool) -> Void
+        unsafeBitCast(sym, to: SetMuted.self)(muted)
+    }
+
+    /// Posle prekida (poziv, Siri, alarm) iOS zaustavi RemoteIO i ne pokreće ga sam.
+    static func resumeNativeAudio() {
+        guard let sym = audioSymbol("qemu_ios_audio_resume") else { return }
+        typealias Resume = @convention(c) () -> Void
+        unsafeBitCast(sym, to: Resume.self)()
+    }
+
     func run(arguments: [String], variant: Variant?, jitRegion: JITRegion?, log: @escaping (String) -> Void,
              completion: @escaping (Int32) -> Void) {
         let arch = arguments[0].replacingOccurrences(of: "qemu-system-", with: "")

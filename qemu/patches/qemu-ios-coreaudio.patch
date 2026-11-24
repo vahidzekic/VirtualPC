@@ -1,7 +1,7 @@
 diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 --- a/audio/coreaudio-ios.m
 +++ b/audio/coreaudio-ios.m
-@@ -0,0 +1,252 @@
+@@ -0,0 +1,305 @@
 +/*
 + * QEMU CoreAudio driver for iOS (AudioUnit RemoteIO output)
 + *
@@ -10,7 +10,12 @@ diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 + * options, but plays through a RemoteIO AudioUnit instead.
 + *
 + * The host app is expected to configure and activate its AVAudioSession
-+ * (e.g. category Playback) before starting the VM.
++ * (e.g. category Playback) before starting the VM. Two exported helpers
++ * let the app control output without going through QMP:
++ *   qemu_ios_audio_set_muted(bool)  speaker button in the app
++ *   qemu_ios_audio_resume()         restart RemoteIO after an
++ *                                   AVAudioSession interruption (call, Siri)
++ * Their presence in libqemu also tells the app that this backend exists.
 + *
 + * This work is licensed under the terms of the GNU GPL, version 2 or later.
 + * See the COPYING file in the top-level directory.
@@ -34,6 +39,11 @@ diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 +    AudioComponentInstance unit;
 +    bool running;
 +} coreaudioVoiceOut;
++
++/* max_voices_out is 1, so there is at most one live output voice. */
++static pthread_mutex_t ios_active_mutex = PTHREAD_MUTEX_INITIALIZER;
++static coreaudioVoiceOut *ios_active;
++static volatile bool ios_muted;
 +
 +static void ios_logerr(OSStatus status, const char *what)
 +{
@@ -92,6 +102,10 @@ diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 +    }
 +    pthread_mutex_unlock(&core->buf_mutex);
 +
++    /* Muted: the guest keeps playing at normal speed, we just drop it. */
++    if (ios_muted) {
++        done = 0;
++    }
 +    if (done < want) {
 +        memset(out + done, 0, want - done);
 +        if (done == 0) {
@@ -173,6 +187,9 @@ diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 +        ios_logerr(status, "AudioUnitInitialize");
 +        goto fail_unit;
 +    }
++    pthread_mutex_lock(&ios_active_mutex);
++    ios_active = core;
++    pthread_mutex_unlock(&ios_active_mutex);
 +    return 0;
 +
 +fail_unit:
@@ -187,6 +204,10 @@ diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 +{
 +    coreaudioVoiceOut *core = (coreaudioVoiceOut *)hw;
 +
++    pthread_mutex_lock(&ios_active_mutex);
++    if (ios_active == core) {
++        ios_active = NULL;
++    }
 +    if (core->unit) {
 +        if (core->running) {
 +            AudioOutputUnitStop(core->unit);
@@ -196,6 +217,7 @@ diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 +        AudioComponentInstanceDispose(core->unit);
 +        core->unit = NULL;
 +    }
++    pthread_mutex_unlock(&ios_active_mutex);
 +    pthread_mutex_destroy(&core->buf_mutex);
 +}
 +
@@ -204,7 +226,9 @@ diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 +    coreaudioVoiceOut *core = (coreaudioVoiceOut *)hw;
 +    OSStatus status;
 +
++    pthread_mutex_lock(&ios_active_mutex);
 +    if (!core->unit || enable == core->running) {
++        pthread_mutex_unlock(&ios_active_mutex);
 +        return;
 +    }
 +    status = enable ? AudioOutputUnitStart(core->unit)
@@ -212,9 +236,38 @@ diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 +    if (status != noErr) {
 +        ios_logerr(status, enable ? "AudioOutputUnitStart"
 +                                  : "AudioOutputUnitStop");
-+        return;
++    } else {
++        core->running = enable;
 +    }
-+    core->running = enable;
++    pthread_mutex_unlock(&ios_active_mutex);
++}
++
++/* Exported to the host app (see the header comment); called from any thread. */
++void qemu_ios_audio_set_muted(bool muted);
++void qemu_ios_audio_resume(void);
++
++__attribute__((visibility("default")))
++void qemu_ios_audio_set_muted(bool muted)
++{
++    ios_muted = muted;
++}
++
++/*
++ * iOS stops every RemoteIO unit when the audio session is interrupted and
++ * does not restart it afterwards. The app calls this when the interruption
++ * ends; if the guest was playing, output starts again.
++ */
++__attribute__((visibility("default")))
++void qemu_ios_audio_resume(void)
++{
++    pthread_mutex_lock(&ios_active_mutex);
++    if (ios_active && ios_active->unit && ios_active->running) {
++        OSStatus status = AudioOutputUnitStart(ios_active->unit);
++        if (status != noErr) {
++            ios_logerr(status, "AudioOutputUnitStart (resume)");
++        }
++    }
++    pthread_mutex_unlock(&ios_active_mutex);
 +}
 +
 +static void *ios_audio_init(Audiodev *dev, Error **errp)
@@ -295,3 +348,15 @@ diff -ruN a/meson.build b/meson.build
                           required: get_option('coreaudio'))
  endif
  
+diff -ruN a/system/qemu.symbols b/system/qemu.symbols
+--- a/system/qemu.symbols
++++ b/system/qemu.symbols
+@@ -3,6 +3,8 @@
+   qemu_main_loop;
+   qemu_cleanup;
+   qemu_ios_set_jit_region;
++  qemu_ios_audio_set_muted;
++  qemu_ios_audio_resume;
+   bql_lock_impl;
+   bql_unlock;
+   g_assertion_message_expr;

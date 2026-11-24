@@ -14,11 +14,14 @@ struct QEMUArguments {
     let vncSocket: URL          // unix socket za grafički ekran (VNC)
     /// Interni qcow2 snapshot koji se učitava pri pokretanju (-loadvm): nastavak sačuvanog stanja ili vraćanje.
     var loadSnapshot: String? = nil
+    /// QEMU build ima nativni iOS zvuk (QEMURunner.hasNativeAudio).
+    var nativeAudio = false
 
-    /// QEMU audio backend. iOS build nema coreaudio (samo macOS), pa je "none": zvuk se ipak čuje jer ga
-    /// VNC preuzima (audiodev=snd0 na -vnc) i aplikacija ga pušta. Ako qemu/ doda nativni iOS backend,
-    /// ovde ide "ios", a VNC zvuk se tada isključuje u VNCSession (soundEnabled).
-    static let audioDriver = "none"
+    /// QEMU audio backend.
+    /// - nativni: "coreaudio" u našem iOS build-u svira preko RemoteIO (qemu/patches/qemu-ios-coreaudio.patch),
+    ///   bez VNC-a, pa se čuje i kad ekran VM-a nije otvoren i ima manje kašnjenje.
+    /// - stari build bez njega: "none", a zvuk ide kroz VNC (audiodev=snd0 na -vnc) do VNCAudioPlayer-a.
+    private var audioDriver: String { nativeAudio ? "coreaudio" : "none" }
 
     var arguments: [String] {
         var a = [vm.architecture.qemuSystem]
@@ -44,8 +47,9 @@ struct QEMUArguments {
         if vm.display == .serialConsole {
             a += ["-display", "none"]
         } else {
-            // Zvuk ide kroz VNC (QEMU audio proširenje) do VNCAudioPlayer-a, pa radi i bez iOS audio backend-a.
-            a += ["-display", "none", "-vnc", "unix:\(vncSocket.path)" + (hasSound ? ",audiodev=snd0" : "")]
+            // Bez nativnog zvuka ide kroz VNC (QEMU audio proširenje) do VNCAudioPlayer-a.
+            // Sa nativnim ga VNC ne dobija, inače bi se čuo dva puta.
+            a += ["-display", "none", "-vnc", "unix:\(vncSocket.path)" + (hasSound && !nativeAudio ? ",audiodev=snd0" : "")]
         }
         return a
     }
@@ -57,7 +61,9 @@ struct QEMUArguments {
 
     private var isLegacyPC: Bool { vm.architecture.isX86 && vm.hardware == .legacyPC }
     private var isWindowsXP: Bool { vm.architecture.isX86 && vm.hardware == .windowsXP }
-    private var hasSound: Bool { isLegacyPC || isWindowsXP }
+    /// Zvučna kartica: SB16 (Win9x/DOS), AC'97 (2000/XP), Intel HDA (x86 sa grafičkim ekranom: Linux desktop, Win Vista+).
+    var hasSound: Bool { isLegacyPC || isWindowsXP || hasHDA }
+    private var hasHDA: Bool { vm.architecture.isX86 && !isLegacyPC && !isWindowsXP && vm.display == .graphical }
 
     private var bootsFromCD: Bool { iso != nil && vm.bootFromCD }
 
@@ -85,6 +91,9 @@ struct QEMUArguments {
                 ? ["-device", "ramfb", "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd"]
                 : ["-vga", "std", "-device", "qemu-xhci", "-device", "usb-tablet"]
         }
+        if hasHDA {
+            a += ["-audiodev", "\(audioDriver),id=snd0", "-device", "ich9-intel-hda", "-device", "hda-output,audiodev=snd0"]
+        }
         return a
     }
 
@@ -97,7 +106,7 @@ struct QEMUArguments {
         a += ["-netdev", netdev, "-device", "ne2k_pci,netdev=net0"]
         a += ["-vga", "cirrus"]
         // Zvuk: SB16 na standardnim portovima (IRQ 5, DMA 1/5) da ga Win98 sam pronađe.
-        a += ["-audiodev", "\(Self.audioDriver),id=snd0", "-device", "sb16,audiodev=snd0"]
+        a += ["-audiodev", "\(audioDriver),id=snd0", "-device", "sb16,audiodev=snd0"]
         return a
     }
 
@@ -113,7 +122,7 @@ struct QEMUArguments {
         a += ["-netdev", netdev, "-device", "rtl8139,netdev=net0"]
         a += ["-vga", "cirrus"]
         a += ["-usb", "-device", "usb-tablet"]
-        a += ["-audiodev", "\(Self.audioDriver),id=snd0", "-device", "AC97,audiodev=snd0"]
+        a += ["-audiodev", "\(audioDriver),id=snd0", "-device", "AC97,audiodev=snd0"]
         return a
     }
 
