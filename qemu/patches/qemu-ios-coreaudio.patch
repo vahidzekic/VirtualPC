@@ -1,7 +1,7 @@
 diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 --- a/audio/coreaudio-ios.m
 +++ b/audio/coreaudio-ios.m
-@@ -0,0 +1,302 @@
+@@ -0,0 +1,305 @@
 +/*
 + * QEMU CoreAudio driver for iOS (AudioUnit RemoteIO output)
 + *
@@ -242,7 +242,10 @@ diff -ruN a/audio/coreaudio-ios.m b/audio/coreaudio-ios.m
 +    pthread_mutex_unlock(&ios_active_mutex);
 +}
 +
-+/* Called by the host app from any thread. */
++/* Exported to the host app (see the header comment); called from any thread. */
++void qemu_ios_audio_set_muted(bool muted);
++void qemu_ios_audio_resume(void);
++
 +__attribute__((visibility("default")))
 +void qemu_ios_audio_set_muted(bool muted)
 +{
