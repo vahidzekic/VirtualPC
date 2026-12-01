@@ -3,16 +3,36 @@
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-iOS%2017%2B-7C5CFF?style=flat-square&logo=apple&logoColor=white">
+  <img src="assets/icon/AppIcon-1024.png" width="112" alt="VirtualPC app icon">
+</p>
+
+<h3 align="center">Real virtual machines, running on your iPhone and iPad.</h3>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: GPL v2" src="https://img.shields.io/badge/license-GPLv2-7C5CFF?style=flat-square"></a>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-iOS%20%7C%20iPadOS%2017%2B-6248F5?style=flat-square&logo=apple&logoColor=white">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5.10-F05138?style=flat-square&logo=swift&logoColor=white">
-  <img alt="UI" src="https://img.shields.io/badge/UI-SwiftUI-22D3EE?style=flat-square">
+  <img alt="SwiftUI" src="https://img.shields.io/badge/UI-SwiftUI-22D3EE?style=flat-square">
   <img alt="Engine" src="https://img.shields.io/badge/engine-QEMU-FF6600?style=flat-square&logo=qemu&logoColor=white">
-  <img alt="Status" src="https://img.shields.io/badge/status-early%20development-orange?style=flat-square">
+  <br>
+  <img alt="Guests" src="https://img.shields.io/badge/guests-ARM64%20%C2%B7%20x86__64%20%C2%B7%20i386-1A2150?style=flat-square">
+  <img alt="Sideload build" src="https://img.shields.io/badge/sideload-JIT%20via%20StikDebug-2EA043?style=flat-square">
+  <img alt="App Store build" src="https://img.shields.io/badge/App%20Store-no%20JIT%20(TCI)-0A0D24?style=flat-square&logo=appstore&logoColor=white">
+  <a href="https://github.com/vahidzekic/VirtualPC/actions/workflows/transfer-tests.yml"><img alt="Transfer tests" src="https://img.shields.io/github/actions/workflow/status/vahidzekic/VirtualPC/transfer-tests.yml?branch=main&label=transfer%20tests&style=flat-square"></a>
 </p>
 
 <p align="center">
-  <b>VirtualPC</b> creates, runs and manages full virtual machines directly on the iPhone, powered by QEMU.<br>
-  Boot Ubuntu Server on your phone, then SSH into it from your Mac.
+  <b>VirtualPC</b> creates, runs and manages full virtual machines directly on iOS, powered by <a href="https://www.qemu.org">QEMU</a>.<br>
+  Set up Ubuntu Server in a few taps and SSH into it from your Mac, boot a classic Windows 98 PC with sound,<br>
+  or bring a machine over from VirtualBox. No Mac, cloud or jailbreak needed to run it.
+</p>
+
+<p align="center">
+  <a href="#getting-the-app">Get the app</a> ·
+  <a href="#quick-start-ubuntu-server-in-a-few-taps">Quick start</a> ·
+  <a href="#building-from-source">Build from source</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="https://vahidzekic.github.io/VirtualPC/support.html">Support</a>
 </p>
 
 ---
@@ -20,146 +40,342 @@
 ## Contents
 
 - [Highlights](#highlights)
-- [Screens](#screens)
-- [Built for foldables](#built-for-foldables)
+- [Screenshots](#screenshots)
+- [Getting the app](#getting-the-app)
+  - [Sideload with JIT vs App Store](#sideload-with-jit-vs-app-store)
+- [Features in detail](#features-in-detail)
+  - [Supported guests and hardware profiles](#supported-guests-and-hardware-profiles)
+  - [Display, keyboard and mouse](#display-keyboard-and-mouse)
+  - [Sound](#sound)
+  - [Pause, saved state and snapshots](#pause-saved-state-and-snapshots)
+  - [Import and export (VirtualBox, OVA, VDI, VMDK)](#import-and-export-virtualbox-ova-vdi-vmdk)
+  - [Networking and SSH](#networking-and-ssh)
+- [Quick start: Ubuntu Server in a few taps](#quick-start-ubuntu-server-in-a-few-taps)
+- [Other guides](#other-guides)
 - [How it works](#how-it-works)
-- [Requirements](#requirements)
-- [Getting started](#getting-started)
-- [Your first VM: Ubuntu Server over SSH](#your-first-vm-ubuntu-server-over-ssh)
+- [Building from source](#building-from-source)
+- [Tests](#tests)
 - [Project layout](#project-layout)
 - [Roadmap](#roadmap)
+- [FAQ](#faq)
 - [Brand assets](#brand-assets)
+- [Contributing](#contributing)
+- [License](#license)
 - [Credits](#credits)
 
 ## Highlights
 
 | | |
 |---|---|
-| 🖥️ **Real VMs** | Full system emulation with QEMU (`aarch64` first, `x86_64` later), qcow2 disks and ISO boot. |
-| ⚡ **JIT when available** | Uses TCG with JIT for near-native speed when the app is launched with a debugger (StikDebug), and falls back to the TCI interpreter otherwise. |
-| 🔌 **SSH from your Mac** | Built-in port forwarding (for example phone `2222` → VM `22`). The app shows the exact `ssh` command to copy. |
-| 📦 **One-tap templates** | "Ubuntu Server in a few taps": downloads the official cloud image, creates your user and opens SSH on port 2222. |
-| 🌙 **Keeps running** | Optional background mode so the VM keeps serving while you switch apps. |
-| 📱 **Adaptive layout** | One column on a phone, list and VM side by side on large and unfolded screens. |
+| 🖥️ **Real virtual machines** | Full system emulation with QEMU: processor, memory, disk, network, display and sound. ARM64 guests, plus x86 (32-bit and 64-bit) for Linux, DOS and classic Windows. |
+| ⚡ **JIT when you can, interpreter when you can't** | The sideloaded build runs QEMU's TCG with JIT through [StikDebug](https://github.com/StephenDev0/StikDebug). The App Store build uses the TCI interpreter, the same approach Apple approved for UTM SE. |
+| 🐧 **Ubuntu Server in a few taps** | Downloads the official Ubuntu cloud image, checks its SHA256, creates your user on the phone and opens SSH. No installer to click through. |
+| 🖼️ **Live display** | Built-in VNC client with touch or trackpad mouse, pinch to zoom, full screen, hardware keyboard and sticky Ctrl, Alt and Shift. |
+| 🔊 **Guest sound** | A native iOS audio backend for QEMU (RemoteIO), so a Sound Blaster 16, AC'97 or Intel HDA guest plays through the iPhone speaker. |
+| 💾 **Snapshots and saved state** | Pause, resume, save the whole machine and continue later, and take named qcow2 snapshots you can roll back to. |
+| 📦 **Import and export** | Bring machines from VirtualBox (OVA, OVF, VBOX, VDI, VMDK, including snapshot chains) and share your own as a single `.vpcvm` file through Files or AirDrop. |
+| 🔌 **SSH from your Mac** | Built-in NAT with port forwarding (phone `2222` → guest `22`). The app shows the exact `ssh` command with the phone's IP. |
+| 📱 **Made for big screens** | One column on a phone, list and running machine side by side on iPad and on unfolded foldable iPhones. |
+| 🔒 **Private by design** | No accounts, no analytics, no ads. Your machines stay on your device. |
 
-## Screens
+## Screenshots
 
 <p align="center">
   <img src="assets/banners/screens-showcase.png" alt="VM list, new VM form and live console" width="100%">
 </p>
 
+Design renders of the main screens:
+
 | VM list | New VM | Live console |
 |:---:|:---:|:---:|
 | <img src="assets/screenshots/list.png" width="240" alt="VM list"> | <img src="assets/screenshots/create.png" width="240" alt="New VM form"> | <img src="assets/screenshots/detail.png" width="240" alt="VM console"> |
-| See every machine and the JIT status at a glance. | Start from the Ubuntu template, pick CPU, RAM, disk and ports. | Watch the boot log and copy the ready-made `ssh` command. |
+| Every machine and the JIT status at a glance. | Pick a template, CPU, RAM, disk and forwarded ports. | Watch the boot log and copy the ready-made `ssh` command. |
 
-> The images above are design renders that follow the current SwiftUI screens. They will be replaced with device screenshots as features land.
+### The app today
 
-## Built for foldables
+Screenshots of the current build (the same set used for the App Store listing).
 
-VirtualPC is designed first for the foldable iPhone. Folded, it is a single column. Unfolded or in landscape, the VM list and the running machine sit side by side, and the console gets the full height.
+| VM list | Ubuntu in a few taps | New VM | Import from VirtualBox |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/AppStore/screenshots/iphone-6.9/01-vm-list.png" width="190" alt="VM list"> | <img src="docs/AppStore/screenshots/iphone-6.9/02-ubuntu-quick-setup.png" width="190" alt="Ubuntu quick setup"> | <img src="docs/AppStore/screenshots/iphone-6.9/04-new-vm.png" width="190" alt="New VM with templates"> | <img src="docs/AppStore/screenshots/iphone-6.9/05-import.png" width="190" alt="Import a VirtualBox disk"> |
+| ARM64 and x86 machines with their state | Version, user, SSH key and hardware on one screen | Templates for Ubuntu, Windows 98 and XP, or start from scratch | CPU, RAM, architecture and hardware profile are read from the VM |
+
+| VM screen | About and licenses |
+|:---:|:---:|
+| <img src="docs/AppStore/screenshots/iphone-6.9/03-vm-detail.png" width="190" alt="VM detail with SSH command"> | <img src="docs/AppStore/screenshots/iphone-6.9/06-about.png" width="190" alt="About screen with privacy and GPL notice"> |
+
+<p align="center">
+  <img src="docs/AppStore/screenshots/ipad-13/07-split-view.png" width="80%" alt="iPad split view: VM list and running machine side by side">
+</p>
+
+### Built for foldables and iPad
+
+Folded, VirtualPC is a single column. Unfolded, in landscape or on iPad, the VM list and the running machine sit side by side and the display or console gets the full height.
 
 <p align="center">
   <img src="assets/banners/foldable-split-view.png" alt="Split view on an unfolded phone" width="100%">
 </p>
 
+## Getting the app
+
+VirtualPC comes in two flavours built from the same source. They differ only in how QEMU executes guest code.
+
+### Sideload with JIT vs App Store
+
+| | **Sideload build** (Debug) | **App Store build** (Release) |
+|---|---|---|
+| CPU emulation | QEMU TCG **with JIT** (falls back to TCI if JIT is off) | QEMU **TCI** interpreter only |
+| Speed | Fast. Usable for x86 desktops like Windows 98 | Several times slower. Best for Linux servers, DOS and light guests |
+| How to install | Build with Xcode and your own Apple ID, or install an IPA with a sideloading tool | App Store (coming with 1.0.0) |
+| JIT setup | [StikDebug](https://github.com/StephenDev0/StikDebug) attaches and enables JIT (iOS 17+, TXM devices on iOS 26/27 use its universal script) | Not needed |
+| Background running | Optional, keeps a VM serving while you use other apps | Off (follows App Store guideline 2.5.4) |
+| Compilation flags | default | `NO_JIT`, StikDebug bridge removed, `stikdebug` URL scheme and background audio stripped from Info.plist |
+
+The JIT walkthrough for current iOS versions, including the TXM devices, is in [`docs/JIT-iPhone-Duo.md`](docs/JIT-iPhone-Duo.md). Without JIT the sideload build still works. It just uses the same interpreter as the App Store build.
+
+> **Note:** VirtualPC does not include any operating system. You supply the ISOs and disk images you run, and you are responsible for having the right to use them (for example a Windows license).
+
+## Features in detail
+
+### Supported guests and hardware profiles
+
+| Architecture | QEMU target | Typical guests | Notes |
+|---|---|---|---|
+| **ARM64** (`aarch64`) | `virt`, UEFI (EDK2) | Ubuntu Server, Debian, Alpine | Fastest on the iPhone. Uses virtio disk and network. |
+| **x86 64-bit** (`x86_64`) | `q35` or `pc` | Linux, FreeDOS, modern 64-bit systems | Slower, needs JIT for graphical desktops. |
+| **x86 32-bit** (`i386`) | `pc` (i440FX) | Windows 95/98/ME, Windows 2000/XP, DOS | Uses one of the classic hardware profiles below. |
+
+When you create an x86 machine you pick a hardware profile, so the guest finds drivers for everything out of the box:
+
+| Profile | Disk / CD | Graphics | Network | Sound | Use for |
+|---|---|---|---|---|---|
+| **Modern (virtio)** · `q35` | virtio | std VGA (ramfb on ARM64), USB tablet | virtio-net | Intel HDA | Linux, modern systems |
+| **Classic PC, Win9x** · `pc`, Pentium II | IDE | Cirrus Logic 5446, PS/2 mouse | NE2000 PCI | Sound Blaster 16 | Windows 95/98/ME, DOS games |
+| **Windows 2000/XP** · `pc`, Pentium III | IDE | Cirrus Logic 5446, USB tablet | RTL8139 | AC'97 | Windows 2000 and XP |
+
+Machines can boot from an ISO, a qcow2 disk, or both, and use either a **serial console** (headless servers) or a **graphical display**.
+
+### Display, keyboard and mouse
+
+QEMU renders the guest screen into a VNC server on a private Unix socket, and the app draws it with its own small VNC client ([`app/VirtualPC/Display/`](app/VirtualPC/Display)), bypassing SwiftUI for every frame.
+
+- **Two mouse modes:** *direct* (tap exactly where you want to click, for guests with a USB tablet such as Windows XP or Linux) and *touchpad* (for PS/2 mice such as Windows 98: drag to move, tap to click, two-finger tap for right click, hold then drag to drag, two-finger swipe to scroll).
+- **Pinch to zoom** and pan, plus a full-screen mode.
+- **Keyboard:** the on-screen keyboard or any hardware keyboard, with sticky **Ctrl**, **Alt** and **Shift**, and a toolbar for Esc, Tab, arrows, F1 to F12, Start and Ctrl+Alt+Del.
+- **Serial console** with live boot log for headless machines.
+
+### Sound
+
+VirtualPC adds a native iOS audio driver to QEMU ([`qemu/patches/qemu-ios-coreaudio.patch`](qemu/patches/qemu-ios-coreaudio.patch)). It plays through AudioUnit RemoteIO, so sound works even when the VM's screen is closed, mixes with other audio, and recovers after a phone call or Siri. A mute button sits on the VM screen. Older QEMU builds fall back to streaming audio over VNC. Details in [`docs/Audio.md`](docs/Audio.md).
+
+### Pause, saved state and snapshots
+
+- **Pause and resume** a running machine instantly.
+- **Save state:** stop a machine with its RAM written into the disk, and resume exactly where you left off on the next start.
+- **Snapshots:** named qcow2 internal snapshots (taken through QMP), with restore and delete. Snapshots deleted while a VM is stopped are cleaned up on its next start.
+
+### Import and export (VirtualBox, OVA, VDI, VMDK)
+
+The transfer code ([`app/VirtualPC/Transfer/`](app/VirtualPC/Transfer)) is pure Swift plus zlib, with no QEMU tools needed on the device.
+
+| Direction | Formats |
+|---|---|
+| **Import** | `.vpcvm` (VirtualPC), VirtualBox `.ova`, `.ovf`, `.vbox`, disks `.vdi`, `.vmdk` (sparse, stream-optimized, flat and split), `.qcow2` and raw `.img`, including VirtualBox differencing-disk snapshot chains |
+| **Export** | `.vpcvm` for another iPhone or iPad, or `.ova` for VirtualBox |
+
+On import VirtualPC reads the VM's CPU, RAM, architecture and NAT port forwards, converts the disk to a sparse qcow2 (empty space is not copied), and lowers RAM if the machine asks for more than the device can give. Open a file from Files, AirDrop or the share sheet, or use **Import** in the app.
+
+### Networking and SSH
+
+Every machine gets user-mode NAT networking (libslirp) with outbound internet. Add port forwards to reach services inside the guest from other devices on the same Wi-Fi. Phone ports above 1024 are forwarded to any guest port, for example `2222 → 22` for SSH or `8080 → 80` for a web server. The VM screen shows the phone's current IP and a copy-ready `ssh` command.
+
+## Quick start: Ubuntu Server in a few taps
+
+<img align="right" src="assets/screenshots/create.png" width="220" alt="New VM screen">
+
+1. Tap **+** and choose **Ubuntu Server in a few taps**.
+2. Pick **Ubuntu 24.04 LTS** or **22.04 LTS**, set a user name and password, and optionally paste your Mac's SSH public key (`pbcopy < ~/.ssh/id_ed25519.pub`).
+3. Tap **Create**. VirtualPC downloads the official ARM64 cloud image from `cloud-images.ubuntu.com` (about 600 MB), verifies it against `SHA256SUMS`, caches it for the next VM, builds a cloud-init seed ISO on the phone and starts the machine with port forward **2222 → 22**.
+4. When the console prints `cloud-init finished`, the VM screen shows that SSH is ready. On your Mac, on the same Wi-Fi:
+
+   ```sh
+   ssh -p 2222 <user>@<phone-ip>
+   ```
+
+   The exact command, with the phone's IP, is on the VM screen with a **Copy** button.
+
+The first boot without JIT takes several minutes, later boots are much faster. The disk is a 16 GB qcow2 overlay on top of the cloud image, and cloud-init grows the root partition to fill it.
+
+Prefer the classic installer? Create a VM from the **Ubuntu Server from ISO** template, attach the Ubuntu Server ARM64 ISO and install from the console.
+
+<br clear="right">
+
+## Other guides
+
+| Guide | What it covers |
+|---|---|
+| [`docs/JIT-iPhone-Duo.md`](docs/JIT-iPhone-Duo.md) | Enabling JIT with StikDebug, pairing and LocalDevVPN, TXM devices on iOS 26 and 27 |
+| [`docs/Windows98.md`](docs/Windows98.md) | Installing Windows 98 SE: profile, partitioning, drivers, mouse and sound |
+| [`docs/WindowsXP.md`](docs/WindowsXP.md) | Installing Windows 2000 and XP |
+| [`docs/Audio.md`](docs/Audio.md) | Sound cards per profile and how audio reaches the speaker |
+| [`vm/README.md`](vm/README.md) | Prepared ARM64 test images (Ubuntu cloud image, Alpine) and validated QEMU command lines |
+
 ## How it works
 
 ```mermaid
 flowchart LR
-    subgraph iPhone["iPhone (VirtualPC.app)"]
-        UI["SwiftUI<br/>VM list · editor · console"] --> Engine["VMEngineManager"]
-        Engine --> Runner["QEMURunner<br/>dlopen libqemu-*-softmmu"]
+    subgraph iPhone["iPhone / iPad (VirtualPC.app)"]
+        UI["SwiftUI<br/>list · editor · display · console"] --> Engine["VMEngineManager"]
+        Engine --> Runner["QEMURunner<br/>dlopen libqemu-&lt;arch&gt;-softmmu"]
+        Engine <--> QMP["QMP client<br/>pause · snapshots · save state"]
         JIT["JITManager<br/>StikDebug · TXM"] -. enables .-> Runner
         Runner --> Disk[("qcow2 disk<br/>+ ISO")]
-        Runner --> Net["slirp user network<br/>hostfwd 2222 → 22"]
+        Runner --> VNC["VNC on a Unix socket"] --> Display["VNC client<br/>display · keyboard · mouse"]
+        Runner --> Audio["coreaudio-ios<br/>RemoteIO speaker"]
+        Runner --> Net["libslirp NAT<br/>hostfwd 2222 → 22"]
+        Transfer["Transfer<br/>OVA · VDI · VMDK · .vpcvm"] --> Disk
     end
-    Mac["💻 Mac on the same Wi-Fi"] -- "ssh -p 2222 ubuntu@phone-ip" --> Net
+    Mac["💻 Mac on the same Wi-Fi"] -- "ssh -p 2222 user@phone-ip" --> Net
 ```
 
-- **App (`app/`)**: SwiftUI, generated with XcodeGen. Without the `WITH_QEMU` flag it runs a simulated engine, so the UI can be developed in the Simulator.
-- **Engine (`qemu/`)**: QEMU built for iOS arm64 (based on UTM's build scripts), shipped as `libqemu-aarch64-softmmu.dylib` and loaded at runtime.
-- **JIT**: on current iOS versions JIT is only available when a debugger attaches. See `docs/JIT-iPhone-Duo.md` for the StikDebug flow.
+- **App (`app/`)**: SwiftUI, generated with [XcodeGen](https://github.com/yonaskolb/XcodeGen). QEMU is not linked at build time. The app loads `libqemu-<arch>-softmmu.dylib` with `dlopen` and calls `qemu_init` and `qemu_main_loop` on its own thread.
+- **Engine (`qemu/`)**: QEMU for iOS arm64, built with UTM's dependency scripts plus VirtualPC's patches: a JIT memory region hand-off for StikDebug (`qemu_ios_set_jit_region`, `split-wx=on`), a native iOS audio driver, and a cross-build fix. Each architecture ships as a JIT and a TCI variant.
+- **JIT**: on current iOS, JIT is only available while a debugger is attached. StikDebug attaches, the app maps a RX/RW region pair and hands it to QEMU before `qemu_init`. Without it QEMU runs in TCI.
 
-## Requirements
+## Building from source
+
+### Requirements
 
 | | |
 |---|---|
-| Device | iPhone or iPad with iOS 17 or later. Primary target: the foldable iPhone (iPhone19,4). |
-| Mac | Apple silicon recommended, Xcode 16 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGen). |
-| Signing | A free or paid Apple developer account for sideloading. |
-| JIT (optional) | [StikDebug](https://github.com/StephenDev0/StikDebug) on the device for full speed. |
+| Mac | Apple silicon recommended. Xcode 16 or later, Homebrew |
+| Tools | `brew install xcodegen` for the app. For QEMU also `meson ninja pkg-config bison flex gettext nasm cmake glib` |
+| Device | iPhone or iPad on iOS / iPadOS 17 or later |
+| Signing | A free or paid Apple developer account. The entitlements `increased-memory-limit` and `extended-virtual-addressing` need a paid account |
 
-## Getting started
+### 1. Build QEMU for iOS
 
 ```sh
 git clone https://github.com/vahidzekic/VirtualPC.git
-cd VirtualPC/app
-brew install xcodegen
+cd VirtualPC
+qemu/scripts/build-qemu-ios.sh ios       # TCG + JIT build
+qemu/scripts/build-qemu-ios.sh ios-tci   # TCI interpreter build (App Store)
+
+# Collect libqemu-{aarch64,i386,x86_64}-softmmu + dependencies + share/qemu into a dist folder
+qemu/scripts/package-qemu-dist.sh <UTM sysroot> <dist>/ios-arm64
+qemu/scripts/package-qemu-dist.sh <UTM tci sysroot> <dist>/ios-tci-arm64
+```
+
+The script clones UTM, adds VirtualPC's patches from `qemu/patches/` and enables the `coreaudio` audiodev. A full build takes a while. Built libraries are not committed.
+
+### 2. Embed QEMU into the app
+
+```sh
+cd app
+# Debug / sideload: JIT and TCI variants
+Scripts/embed-qemu.sh <dist>/ios-tci-arm64 <dist>/ios-arm64
+# Release / App Store: TCI only
+QEMU_OUT="$PWD/QEMU-TCI" Scripts/embed-qemu.sh <dist>/ios-tci-arm64
+```
+
+This fills `app/QEMU/` (or `app/QEMU-TCI/`, both gitignored) with the dylibs rewritten to `@rpath`, the QEMU data folder (BIOS, VGA BIOS, keymaps) and the ARM64 UEFI firmware. The **Embed QEMU** build phase copies and signs them into the `.app`.
+
+### 3. Build the app
+
+```sh
 xcodegen generate
 open VirtualPC.xcodeproj
 ```
 
-Select your team under **Signing & Capabilities**, choose your device and press **Run**.
+Set your team under **Signing & Capabilities** (or change `DEVELOPMENT_TEAM` and the bundle ID prefix in `app/project.yml`), pick your device and press **Run**.
 
-### Building QEMU for iOS
+- **Debug** is the sideload build: JIT plus TCI, StikDebug bridge, background mode.
+- **Release** is the App Store build: `NO_JIT`, TCI only from `app/QEMU-TCI`, the App Store Info.plist phase strips the StikDebug scheme and background audio.
 
-```sh
-brew install meson ninja pkg-config bison flex gettext nasm cmake glib
-cd qemu && git clone --depth 1 https://github.com/utmapp/UTM.git
-UTM/Scripts/build_dependencies.sh -p ios -a arm64      # JIT build
-UTM/Scripts/build_dependencies.sh -p ios-tci -a arm64  # TCI fallback (no JIT)
-```
+Without an embedded QEMU the app still builds and runs in the Simulator with a simulated engine, which is handy for UI work.
 
-The app's `QEMURunner.swift` expects `Frameworks/libqemu-aarch64-softmmu.dylib` exporting `qemu_init` and `qemu_main_loop`. Built libraries are not committed. Once they are in place, add `WITH_QEMU` to `SWIFT_ACTIVE_COMPILATION_CONDITIONS` in `app/project.yml`.
+## Tests
 
-## Your first VM: Ubuntu Server over SSH
-
-The quickest way takes a few taps and no installer:
-
-1. In VirtualPC tap **+**, then **Ubuntu Server u par klikova** (Ubuntu Server in a few taps).
-2. Pick Ubuntu 24.04 or 22.04, set a user name and password (default `ubuntu` / `virtualpc`) and optionally paste your Mac's SSH public key (`pbcopy < ~/.ssh/id_ed25519.pub`).
-3. Tap **Napravi** (Create). The app downloads the official Ubuntu Server ARM64 cloud image from cloud-images.ubuntu.com (about 600 MB, verified against `SHA256SUMS` and cached for the next VM), builds a cloud-init seed on the phone and starts the VM with port forward **2222 → 22**.
-4. When the console prints `VIRTUALPC cloud-init finished`, the VM screen shows **SSH je spreman** (SSH is ready). On your Mac, on the same Wi-Fi network:
-
-   ```sh
-   ssh -p 2222 ubuntu@<phone-ip>
-   ```
-
-   The exact command, with the phone's IP, is shown on the VM screen with a **Kopiraj** (Copy) button.
-
-The first boot without JIT takes several minutes, later boots are faster. The disk is a 16 GB qcow2 overlay on top of the cloud image, and cloud-init grows the root partition to fill it.
-
-Prefer the classic installer? Use **Šablon: Ubuntu Server iz ISO-a** (Ubuntu Server from ISO) on the **Nova VM** screen, pick the Ubuntu Server ARM64 ISO and install from the console.
+| Suite | Where | What |
+|---|---|---|
+| Transfer tests | [`app/TransferTests/`](app/TransferTests) · [CI](.github/workflows/transfer-tests.yml) | Builds the import/export code as a CLI tool and round-trips fixtures made with `qemu-img` and real VirtualBox (`VBoxManage`). Runs on GitHub Actions. |
+| Template tests | [`app/TemplateTests/`](app/TemplateTests) | Checks the on-device ISO 9660 writer and cloud-init seed against a Python reference. |
+| UI tests | [`app/UITests/`](app/UITests) | Demo flows, Ubuntu quick setup, SSH and the VNC display (with a test VNC socket) in the Simulator. |
 
 ## Project layout
 
 ```
 .
-├── app/                    SwiftUI app (XcodeGen: project.yml, project-ui.yml)
-│   └── VirtualPC/
-│       ├── App/            app entry point
-│       ├── Engine/         VM engine, QEMU runner and arguments, networking
-│       ├── Models/         VM configuration
-│       ├── Storage/        VM store, qcow2 disk images
-│       ├── Views/          SwiftUI screens
-│       └── Assets.xcassets app icon, accent color, launch screen
-├── qemu/                   QEMU for iOS build scripts and patches
-├── docs/                   guides (JIT on the iPhone, etc.)
-└── assets/                 logo, icons, banners and README images
+├── app/                     SwiftUI app (XcodeGen: project.yml, project-ui.yml)
+│   ├── VirtualPC/
+│   │   ├── App/             app entry point, UI demo mode
+│   │   ├── Display/         VNC client, display view, keys, audio over VNC
+│   │   ├── Engine/          VM engine, QEMU runner and arguments, QMP, native audio
+│   │   ├── JIT/             StikDebug bridge, JIT region setup
+│   │   ├── Models/          VM configuration, hardware profiles
+│   │   ├── Storage/         VM store, qcow2 disks, snapshots
+│   │   ├── Templates/       Ubuntu cloud template, cloud-init, ISO 9660 writer
+│   │   ├── Transfer/        import/export: OVA, OVF, VDI, VMDK, qcow2, .vpcvm
+│   │   └── Views/           SwiftUI screens and adaptive layout
+│   ├── Scripts/             embed-qemu.sh, App Store Info.plist, test VM helpers
+│   ├── TransferTests/       import/export tests
+│   ├── TemplateTests/       ISO / cloud-init tests
+│   └── UITests/             simulator UI tests
+├── qemu/                    QEMU for iOS: build scripts and patches
+├── vm/                      prepared ARM64 test images and command lines
+├── docs/                    guides, App Store metadata, privacy and support pages
+└── assets/                  logo, icons, banners and README images
 ```
 
 ## Roadmap
 
-- [x] SwiftUI VM manager with adaptive split layout
-- [x] qcow2 disks, ISO import, Ubuntu Server template
+- [x] SwiftUI VM manager with adaptive split layout for foldables and iPad
+- [x] QEMU for iOS linked at runtime, ARM64 and x86 guests
+- [x] JIT through StikDebug on iOS 27 (TXM), TCI fallback
 - [x] Ubuntu Server in a few taps (cloud image + cloud-init seed made on the phone)
 - [x] Port forwarding and SSH command helper
-- [ ] QEMU iOS build linked into the app
-- [ ] JIT through StikDebug on iOS 27 (TXM)
-- [ ] Interactive serial console input
-- [ ] Graphical display (VNC / SPICE)
-- [ ] App Store build without JIT (TCI)
+- [x] Graphical display (built-in VNC client) with keyboard and mouse
+- [x] Native iOS audio backend for QEMU
+- [x] Pause, saved state and qcow2 snapshots
+- [x] Import and export, including VirtualBox OVA and snapshot chains
+- [x] App Store build without JIT (TCI)
+- [x] English interface, with Serbian (Latin) localization
+- [ ] App Store release 1.0.0
+- [ ] Shared folders between the Mac and the guest
+- [ ] Microphone input for guests
+- [ ] USB and gamepad passthrough
+
+## FAQ
+
+<details>
+<summary><b>Why is it slow without JIT?</b></summary>
+
+iOS does not let App Store apps generate executable code, so QEMU's TCI interpreter executes guest instructions one by one instead of translating them to native ARM code. ARM64 Linux servers are fine, graphical x86 desktops really want the sideload build with JIT.
+</details>
+
+<details>
+<summary><b>Does it use Apple's Hypervisor framework?</b></summary>
+
+No. Hypervisor.framework is not available to iOS apps, so VirtualPC emulates the machine with QEMU.
+</details>
+
+<details>
+<summary><b>Can I run Windows?</b></summary>
+
+Yes, classic 32-bit Windows (95, 98, ME, 2000, XP) with the matching hardware profile, using your own installer and license. With JIT, Windows 98 is comfortable to use. Modern Windows is too heavy for emulation on a phone.
+</details>
+
+<details>
+<summary><b>Does a VM keep running when I leave the app?</b></summary>
+
+In the sideload build you can turn on background running per VM. The App Store build pauses with the app, as iOS requires.
+</details>
+
+<details>
+<summary><b>Where are my machines stored?</b></summary>
+
+In the app's Documents folder, visible in Files → On My iPhone → VirtualPC. Exports go to the `Exports` subfolder.
+</details>
 
 ## Brand assets
 
@@ -193,17 +409,26 @@ Typography: **Inter Display** for the wordmark and headings, SF Pro inside the a
 | `assets/banners/github-social-preview.png` | 1280×640 GitHub social preview |
 | `assets/banners/readme-banner.png` | this README's header |
 
-## Credits
+## Contributing
 
-- [QEMU](https://www.qemu.org) (GPLv2), the emulator that does the real work.
-- [UTM](https://github.com/utmapp/UTM), whose iOS build scripts and research made QEMU on iOS practical.
-- [StikDebug](https://github.com/StephenDev0/StikDebug), for enabling JIT on modern iOS.
+Issues and pull requests are welcome. Please keep changes focused, describe how you tested them (device, iOS version, guest), and run the transfer tests when touching `app/VirtualPC/Transfer/`. By contributing you agree that your work is licensed under the GPLv2, like the rest of the project.
 
 ## License
 
-VirtualPC is free software, licensed under the [GNU General Public License v2](LICENSE) (the same license as QEMU, which it embeds). Copyright © 2026 Vahid Zekic.
-Third-party components keep their own licenses: QEMU (GPLv2), UTM build scripts (Apache 2.0), GLib/pixman/libslirp and other dependencies (LGPL/MIT/BSD).
+VirtualPC is free software, licensed under the [GNU General Public License v2](LICENSE), the same license as QEMU, which it embeds. Copyright © 2026 Vahid Zekic.
+
+Third-party components keep their own licenses: QEMU (GPLv2), UTM build scripts (Apache 2.0), GLib, pixman, libslirp and other dependencies (LGPL, MIT, BSD). Operating systems you run inside VirtualPC are subject to their own licenses.
 
 [Privacy Policy](https://vahidzekic.github.io/VirtualPC/privacy.html) · [Support](https://vahidzekic.github.io/VirtualPC/support.html)
 
-<p align="center"><sub>Made by Vahid Zekic.</sub></p>
+## Credits
+
+- [QEMU](https://www.qemu.org), the emulator that does the real work.
+- [UTM](https://github.com/utmapp/UTM), whose iOS build scripts and research made QEMU on iOS practical.
+- [StikDebug](https://github.com/StephenDev0/StikDebug), for enabling JIT on modern iOS.
+- [libslirp](https://gitlab.freedesktop.org/slirp/libslirp), [GLib](https://gitlab.gnome.org/GNOME/glib) and [pixman](https://gitlab.freedesktop.org/pixman/pixman).
+
+<p align="center">
+  <img src="assets/logo/virtualpc-glyph.png" width="40" alt=""><br>
+  <sub>Made by Vahid Zekic.</sub>
+</p>
