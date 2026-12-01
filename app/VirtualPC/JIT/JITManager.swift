@@ -33,6 +33,7 @@ final class JITManager: ObservableObject {
 
     var isReady: Bool { if case .ready = state { return true } else { return false } }
 
+    #if !NO_JIT
     var stikDebugURL: URL {
         var c = URLComponents()
         c.scheme = "stikdebug"
@@ -46,12 +47,13 @@ final class JITManager: ObservableObject {
     }
 
     var stikDebugInstalled: Bool { UIApplication.shared.canOpenURL(stikDebugURL) }
+    #endif
 
     /// Tap na "Uključi JIT": otvori StikDebug, pa čekaj da se zakači.
     func enable() {
         guard !isReady else { return }
         #if NO_JIT
-        state = .failed("JIT nije dostupan u TestFlight verziji")
+        state = .failed("JIT nije dostupan u App Store verziji")
         #elseif targetEnvironment(simulator)
         state = .failed("JIT ne radi u simulatoru")
         #else

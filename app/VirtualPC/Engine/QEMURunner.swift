@@ -66,7 +66,11 @@ final class QEMURunner {
              completion: @escaping (Int32) -> Void) {
         let arch = arguments[0].replacingOccurrences(of: "qemu-system-", with: "")
         guard let variant else {
+            #if NO_JIT
+            log("Arhitektura \(arch) nije podržana u ovoj verziji aplikacije.\n")
+            #else
             log("Za \(arch) postoji samo JIT verzija QEMU-a, a JIT nije uključen. Uključi JIT (StikDebug) pa pokreni ponovo.\n")
+            #endif
             completion(-1); return
         }
         let lib = variant.path

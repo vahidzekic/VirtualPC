@@ -14,6 +14,7 @@ struct VMListView: View {
     @State private var showCreate = false
     @State private var showImport = false
     @State private var showUbuntu = false
+    @State private var showAbout = false
     @State private var consoleShown: Set<UUID> = []
     @State private var fullScreen: FullScreenItem?
 
@@ -25,6 +26,7 @@ struct VMListView: View {
             }
         }
         .sheet(isPresented: $showCreate) { CreateVMView() }
+        .sheet(isPresented: $showAbout) { AboutView() }
         .sheet(isPresented: $showUbuntu) {
             NavigationStack {
                 UbuntuQuickSetupView(onFinish: { showUbuntu = false })
@@ -138,6 +140,12 @@ struct VMListView: View {
         .navigationTitle("VirtualPC")
         .navigationBarTitleDisplayMode(layout == .split ? .inline : .automatic)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { showAbout = true } label: { Image(systemName: "info.circle") }
+                    .accessibilityLabel("O aplikaciji")
+                    .accessibilityIdentifier("aboutButton")
+            }
+            ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button { showUbuntu = true } label: {
                     Label("Ubuntu Server u par klikova", systemImage: "bolt.horizontal.circle")
@@ -152,6 +160,7 @@ struct VMListView: View {
                 showCreate = true
             }
             .accessibilityIdentifier("addMenu")
+            }
         }
     }
 

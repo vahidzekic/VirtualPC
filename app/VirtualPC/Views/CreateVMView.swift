@@ -82,7 +82,9 @@ struct CreateVMView: View {
                         let next = (vm.portForwards.map(\.hostPort).max() ?? 2221) + 1
                         vm.portForwards.append(PortForward(hostPort: next, guestPort: vm.portForwards.isEmpty ? 22 : 80))
                     }
-                    Toggle("Radi i kad je aplikacija u pozadini", isOn: $vm.keepRunningInBackground)
+                    if BackgroundKeeper.isSupported {
+                        Toggle("Radi i kad je aplikacija u pozadini", isOn: $vm.keepRunningInBackground)
+                    }
                 } header: {
                     Text("Mreža")
                 } footer: {
