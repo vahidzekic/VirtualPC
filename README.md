@@ -199,4 +199,11 @@ Typography: **Inter Display** for the wordmark and headings, SF Pro inside the a
 - [UTM](https://github.com/utmapp/UTM), whose iOS build scripts and research made QEMU on iOS practical.
 - [StikDebug](https://github.com/StephenDev0/StikDebug), for enabling JIT on modern iOS.
 
+## License
+
+VirtualPC is free software, licensed under the [GNU General Public License v2](LICENSE) (the same license as QEMU, which it embeds). Copyright © 2026 Vahid Zekic.
+Third-party components keep their own licenses: QEMU (GPLv2), UTM build scripts (Apache 2.0), GLib/pixman/libslirp and other dependencies (LGPL/MIT/BSD).
+
+[Privacy Policy](https://vahidzekic.github.io/VirtualPC/privacy.html) · [Support](https://vahidzekic.github.io/VirtualPC/support.html)
+
 <p align="center"><sub>Made by Vahid Zekic.</sub></p>
