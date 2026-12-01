@@ -9,10 +9,10 @@ enum TransferError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unsupported(let m): "Nije podržano: \(m)"
-        case .corrupt(let m): "Oštećen ili neispravan fajl: \(m)"
-        case .missingFile(let m): "Nedostaje fajl: \(m)"
-        case .cancelled: "Prekinuto."
+        case .unsupported(let m): String(localized: "Nije podržano: \(m)")
+        case .corrupt(let m): String(localized: "Oštećen ili neispravan fajl: \(m)")
+        case .missingFile(let m): String(localized: "Nedostaje fajl: \(m)")
+        case .cancelled: String(localized: "Prekinuto.")
         }
     }
 }

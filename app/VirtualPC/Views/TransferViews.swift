@@ -157,8 +157,8 @@ struct ExportDoneView: View {
                         }
                     }
                     Text(isOVA
-                         ? "U VirtualBox-u: File → Import Appliance… i izaberi ovaj fajl."
-                         : "Na drugom uređaju otvori fajl u VirtualPC-u (ili Uvezi u listi VM-ova).")
+                         ? String(localized: "U VirtualBox-u: File → Import Appliance… i izaberi ovaj fajl.")
+                         : String(localized: "Na drugom uređaju otvori fajl u VirtualPC-u (ili Uvezi u listi VM-ova)."))
                     Text("Fajl je sačuvan u Files → Na mom iPhone-u → VirtualPC → Exports.")
                         .font(.footnote).foregroundStyle(.secondary)
                     ShareLink(item: url) {

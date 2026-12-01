@@ -40,7 +40,7 @@ enum UIDemo {
             transfer.finishedExport = file
         }
         if has("-uiDemoProgress") {
-            transfer.job = .init(title: "Konvertujem disk za „Debian 12“…", progress: 0.42, cancel: TransferCancellation())
+            transfer.job = .init(title: String(localized: "Konvertujem disk za „\("Debian 12")“…"), progress: 0.42, cancel: TransferCancellation())
         }
     }
 }

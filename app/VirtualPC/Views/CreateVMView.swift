@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 struct CreateVMView: View {
     @EnvironmentObject var store: VMStore
     @Environment(\.dismiss) private var dismiss
-    @State private var vm = VMConfiguration(name: "Novi VM")
+    @State private var vm = VMConfiguration(name: String(localized: "Novi VM"))
     @State private var iso: URL?
     @State private var pickISO = false
     @State private var error: String?
@@ -64,7 +64,7 @@ struct CreateVMView: View {
                 Picker("Prikaz", selection: $vm.display) {
                     ForEach(VMDisplayMode.allCases) { Text($0.label).tag($0) }
                 }
-                Button(iso?.lastPathComponent ?? "Izaberi ISO (opciono)") { pickISO = true }
+                Button(iso?.lastPathComponent ?? String(localized: "Izaberi ISO (opciono)")) { pickISO = true }
                 Section {
                     ForEach($vm.portForwards) { $fwd in
                         HStack {
@@ -82,7 +82,9 @@ struct CreateVMView: View {
                         let next = (vm.portForwards.map(\.hostPort).max() ?? 2221) + 1
                         vm.portForwards.append(PortForward(hostPort: next, guestPort: vm.portForwards.isEmpty ? 22 : 80))
                     }
-                    Toggle("Radi i kad je aplikacija u pozadini", isOn: $vm.keepRunningInBackground)
+                    if BackgroundKeeper.isSupported {
+                        Toggle("Radi i kad je aplikacija u pozadini", isOn: $vm.keepRunningInBackground)
+                    }
                 } header: {
                     Text("Mreža")
                 } footer: {

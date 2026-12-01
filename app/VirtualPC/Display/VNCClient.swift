@@ -59,7 +59,7 @@ final class VNCClient {
     }
 
     private func run() {
-        var lastError = "nema ekrana"
+        var lastError = String(localized: "nema ekrana")
         for _ in 0..<60 {
             if isCancelled { return }
             if let s = Self.connectUnix(path) {
@@ -117,7 +117,7 @@ final class VNCClient {
     private func handshake() throws {
         let version = try readBytes(12)
         guard String(decoding: version, as: UTF8.self).hasPrefix("RFB 003.") else {
-            throw ProtocolError("nije VNC server")
+            throw ProtocolError(String(localized: "nije VNC server"))
         }
         try send(Array("RFB 003.008\n".utf8))
 
@@ -127,9 +127,9 @@ final class VNCClient {
             throw ProtocolError(String(decoding: try readBytes(len), as: UTF8.self))
         }
         let types = try readBytes(count)
-        guard types.contains(1) else { throw ProtocolError("VNC traži lozinku (očekivano bez nje)") }
+        guard types.contains(1) else { throw ProtocolError(String(localized: "VNC traži lozinku (očekivano bez nje)")) }
         try send([1])                                   // Security: None
-        guard try readU32() == 0 else { throw ProtocolError("VNC odbio vezu") }
+        guard try readU32() == 0 else { throw ProtocolError(String(localized: "VNC odbio vezu")) }
 
         try send([1])                                   // ClientInit: deljena sesija
         let w = Int(try readU16()), h = Int(try readU16())
@@ -177,7 +177,7 @@ final class VNCClient {
                 _ = try readBytes(3)
                 _ = try readBytes(Int(try readU32()))
             case 255: try readQEMUMessage()
-            case let t: throw ProtocolError("nepoznata VNC poruka \(t)")
+            case let t: throw ProtocolError(String(localized: "nepoznata VNC poruka \(t)"))
             }
         }
     }
@@ -192,7 +192,7 @@ final class VNCClient {
             let enc = Int32(bitPattern: try readU32())
             switch enc {
             case 0:
-                guard x + w <= width, y + h <= height, let fb else { throw ProtocolError("raw van ekrana") }
+                guard x + w <= width, y + h <= height, let fb else { throw ProtocolError(String(localized: "raw van ekrana")) }
                 for row in 0..<h {
                     try readInto(fb + (y + row) * stride + x * 4, count: w * 4)
                 }
@@ -207,7 +207,7 @@ final class VNCClient {
             case -259:
                 try enableAudio()                       // server potvrdio da ima zvuk (-vnc ...,audiodev=)
             default:
-                throw ProtocolError("nepodržano VNC kodiranje \(enc)")
+                throw ProtocolError(String(localized: "nepodržano VNC kodiranje \(enc)"))
             }
         }
         if let image = makeImage() { callbacks.onFrame(image) }
@@ -216,14 +216,14 @@ final class VNCClient {
 
     private func readQEMUMessage() throws {
         let sub = try readU8()
-        guard sub == 1 else { throw ProtocolError("nepoznata QEMU poruka \(sub)") }
+        guard sub == 1 else { throw ProtocolError(String(localized: "nepoznata QEMU poruka \(sub)")) }
         switch try readU16() {
         case 0: callbacks.onAudioStop()
         case 1: callbacks.onAudioStart()
         case 2:
             let len = Int(try readU32())
             callbacks.onAudio(Data(try readBytes(len)))
-        case let op: throw ProtocolError("nepoznata audio poruka \(op)")
+        case let op: throw ProtocolError(String(localized: "nepoznata audio poruka \(op)"))
         }
     }
 
@@ -283,12 +283,12 @@ final class VNCClient {
 
     private func send(_ bytes: [UInt8]) throws {
         writeLock.lock(); defer { writeLock.unlock() }
-        guard fd >= 0 else { throw ProtocolError("nije povezan") }
+        guard fd >= 0 else { throw ProtocolError(String(localized: "nije povezan")) }
         var off = 0
         while off < bytes.count {
             let n = bytes.withUnsafeBytes { Darwin.send(fd, $0.baseAddress! + off, bytes.count - off, 0) }
             if n < 0 && errno == EINTR { continue }
-            guard n > 0 else { throw ProtocolError("veza prekinuta") }
+            guard n > 0 else { throw ProtocolError(String(localized: "veza prekinuta")) }
             off += n
         }
     }
@@ -298,7 +298,7 @@ final class VNCClient {
         while off < count {
             let n = recv(fd, ptr + off, count - off, 0)
             if n < 0 && errno == EINTR { continue }
-            guard n > 0 else { throw ProtocolError("VM je zatvorio ekran") }
+            guard n > 0 else { throw ProtocolError(String(localized: "VM je zatvorio ekran")) }
             off += n
         }
     }

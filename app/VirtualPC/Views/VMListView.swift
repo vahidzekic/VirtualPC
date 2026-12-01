@@ -14,6 +14,7 @@ struct VMListView: View {
     @State private var showCreate = false
     @State private var showImport = false
     @State private var showUbuntu = false
+    @State private var showAbout = false
     @State private var consoleShown: Set<UUID> = []
     @State private var fullScreen: FullScreenItem?
 
@@ -25,6 +26,7 @@ struct VMListView: View {
             }
         }
         .sheet(isPresented: $showCreate) { CreateVMView() }
+        .sheet(isPresented: $showAbout) { AboutView() }
         .sheet(isPresented: $showUbuntu) {
             NavigationStack {
                 UbuntuQuickSetupView(onFinish: { showUbuntu = false })
@@ -138,6 +140,12 @@ struct VMListView: View {
         .navigationTitle("VirtualPC")
         .navigationBarTitleDisplayMode(layout == .split ? .inline : .automatic)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { showAbout = true } label: { Image(systemName: "info.circle") }
+                    .accessibilityLabel("O aplikaciji")
+                    .accessibilityIdentifier("aboutButton")
+            }
+            ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button { showUbuntu = true } label: {
                     Label("Ubuntu Server u par klikova", systemImage: "bolt.horizontal.circle")
@@ -152,6 +160,7 @@ struct VMListView: View {
                 showCreate = true
             }
             .accessibilityIdentifier("addMenu")
+            }
         }
     }
 
@@ -265,9 +274,9 @@ private struct NoSelectionView: View {
         VStack(spacing: 14) {
             Image("LaunchLogo").resizable().scaledToFit().frame(width: 88, height: 88)
                 .accessibilityHidden(true)
-            Text(hasMachines ? "Izaberi virtuelnu mašinu" : "Dobrodošao u VirtualPC")
+            Text(hasMachines ? String(localized: "Izaberi virtuelnu mašinu") : String(localized: "Dobrodošao u VirtualPC"))
                 .font(.title3.weight(.semibold))
-            Text(hasMachines ? "Lista je levo. Ili napravi novu." : "Napravi prvu virtuelnu mašinu ili uvezi postojeću.")
+            Text(hasMachines ? String(localized: "Lista je levo. Ili napravi novu.") : String(localized: "Napravi prvu virtuelnu mašinu ili uvezi postojeću."))
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack {
                 Button(action: onCreate) { Label("Nova VM", systemImage: "plus") }
@@ -296,7 +305,7 @@ private struct JITRow: View {
             Label(jit.state.label, systemImage: icon)
                 .foregroundStyle(color)
             if !jit.isReady {
-                Button(jit.state == .waitingForDebugger ? "Čekam StikDebug…" : "Uključi JIT") { jit.enable() }
+                Button(jit.state == .waitingForDebugger ? String(localized: "Čekam StikDebug…") : String(localized: "Uključi JIT")) { jit.enable() }
                     .buttonStyle(.borderedProminent)
                     .disabled(jit.state == .waitingForDebugger || jit.state == .preparing)
             }

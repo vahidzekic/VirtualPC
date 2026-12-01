@@ -2,14 +2,25 @@ import AVFoundation
 
 /// iOS zaustavlja aplikaciju čim ode u pozadinu. Dok VM radi, puštamo tišinu preko audio sesije
 /// (isto radi UTM opcija "Run in background"), pa VM i SSH ostaju živi kad zaključaš telefon.
-/// Ovo je za sideload verziju; za App Store verziju ovo verovatno mora da se ukloni.
+/// Samo sideload (Debug/JIT) verzija; App Store verzija ovo isključuje (vidi isSupported).
 @MainActor
 final class BackgroundKeeper {
     static let shared = BackgroundKeeper()
     private var engine: AVAudioEngine?
     private var users = 0
 
+    /// App Store/TestFlight (NO_JIT): bez tihog zvuka u pozadini, jer App Review (2.5.4) dozvoljava
+    /// audio u pozadini samo za zvuk koji se stvarno čuje. VM se pauzira kad aplikacija ode u pozadinu.
+    static var isSupported: Bool {
+        #if NO_JIT
+        return false
+        #else
+        return true
+        #endif
+    }
+
     func acquire() {
+        guard Self.isSupported else { return }
         users += 1
         guard engine == nil else { return }
         do {
@@ -34,6 +45,7 @@ final class BackgroundKeeper {
     }
 
     func release() {
+        guard Self.isSupported else { return }
         users = max(0, users - 1)
         guard users == 0, let e = engine else { return }
         e.stop()

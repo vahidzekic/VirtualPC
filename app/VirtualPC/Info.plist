@@ -63,7 +63,7 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>VirtualPC prosleđuje portove (npr. SSH) da bi se sa računara na istoj mreži povezao na virtuelnu mašinu.</string>
+	<string>VirtualPC forwards ports (such as SSH) so a computer on the same network can connect to your virtual machine.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -106,7 +106,7 @@
 				<string>public.archive</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>VirtualPC virtuelna mašina</string>
+			<string>VirtualPC Virtual Machine</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.vahidzekic.virtualpc.vm</string>
 			<key>UTTypeTagSpecification</key>

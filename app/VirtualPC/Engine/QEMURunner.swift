@@ -66,22 +66,26 @@ final class QEMURunner {
              completion: @escaping (Int32) -> Void) {
         let arch = arguments[0].replacingOccurrences(of: "qemu-system-", with: "")
         guard let variant else {
-            log("Za \(arch) postoji samo JIT verzija QEMU-a, a JIT nije uključen. Uključi JIT (StikDebug) pa pokreni ponovo.\n")
+            #if NO_JIT
+            log(String(localized: "Arhitektura \(arch) nije podržana u ovoj verziji aplikacije.\n"))
+            #else
+            log(String(localized: "Za \(arch) postoji samo JIT verzija QEMU-a, a JIT nije uključen. Uključi JIT (StikDebug) pa pokreni ponovo.\n"))
+            #endif
             completion(-1); return
         }
         let lib = variant.path
         guard !hasRunThisLaunch else {
-            log("QEMU je već radio u ovom pokretanju. Ugasi aplikaciju (prevuci nagore) i otvori je ponovo.\n")
+            log(String(localized: "QEMU je već radio u ovom pokretanju. Ugasi aplikaciju (prevuci nagore) i otvori je ponovo.\n"))
             completion(-2); return
         }
         hasRunThisLaunch = true
         thread = Thread {
             guard let handle = dlopen(lib, RTLD_NOW) else {
-                log("dlopen nije uspeo: \(String(cString: dlerror()))\n"); completion(-3); return
+                log(String(localized: "dlopen nije uspeo: \(String(cString: dlerror()))\n")); completion(-3); return
             }
             guard let initSym = dlsym(handle, "qemu_init"),
                   let loopSym = dlsym(handle, "qemu_main_loop") else {
-                log("U biblioteci nema qemu_init/qemu_main_loop.\n"); completion(-4); return
+                log(String(localized: "U biblioteci nema qemu_init/qemu_main_loop.\n")); completion(-4); return
             }
             // JIT: QEMU dobija region koji je odobrio debugger (RX) i RW alias za upis (split W^X).
             // Bez regiona QEMU radi kao TCI interpreter (sporo, ali bez JIT-a).

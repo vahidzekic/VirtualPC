@@ -56,7 +56,7 @@ enum DiskFormat: String {
             if head.be(UInt32.self, 0) == 0x514649fb { return .qcow2 }
             if head.le(UInt32.self, 0) == 0x564d444b { return .vmdk }            // "KDMV"
             if head.le(UInt32.self, 0) == 0x44574f43 {                           // "COWD"
-                throw TransferError.unsupported("stari ESX VMDK (COWD). Konvertuj ga u VirtualBox-u.")
+                throw TransferError.unsupported(String(localized: "stari ESX VMDK (COWD). Konvertuj ga u VirtualBox-u."))
             }
         }
         if head.count >= 0x48, head.le(UInt32.self, 0x40) == 0xbeda107f { return .vdi }
@@ -88,7 +88,7 @@ enum DiskOpener {
 
     static func open(_ file: RandomFile, resolve: (String) -> RandomFile?,
                      parentByUUID: ((String) -> RandomFile?)? = nil, depth: Int = 0) throws -> DiskReader {
-        guard depth < maxChain else { throw TransferError.unsupported("predugačak lanac backing/snapshot diskova") }
+        guard depth < maxChain else { throw TransferError.unsupported(String(localized: "predugačak lanac backing/snapshot diskova")) }
         let reader: DiskReader
         switch try DiskFormat.detect(file) {
         case .qcow2: return try QCOW2Reader(file: file, resolve: resolve, depth: depth)
@@ -100,13 +100,12 @@ enum DiskOpener {
         let wanted = diff.parentUUID
         let parentFile = wanted.flatMap { parentByUUID?($0) } ?? diff.parentHint.flatMap(resolve)
         guard let parentFile else {
-            throw TransferError.missingFile("roditeljski disk snapshot-a \(file.url.lastPathComponent)"
-                + (wanted.map { " ({\($0)})" } ?? "")
-                + ". Izaberi ceo folder VM-a (sa .vbox fajlom i Snapshots folderom).")
+            let disk = file.url.lastPathComponent + (wanted.map { " ({\($0)})" } ?? "")
+            throw TransferError.missingFile(String(localized: "roditeljski disk snapshot-a \(disk). Izaberi ceo folder VM-a (sa .vbox fajlom i Snapshots folderom)."))
         }
         let parent = try open(parentFile, resolve: resolve, parentByUUID: parentByUUID, depth: depth + 1)
         if let wanted, let pid = (parent as? DifferencingDisk)?.diskUUID, pid != wanted {
-            throw TransferError.corrupt("snapshot lanac: \(parentFile.url.lastPathComponent) nije roditelj diska \(file.url.lastPathComponent)")
+            throw TransferError.corrupt(String(localized: "snapshot lanac: \(parentFile.url.lastPathComponent) nije roditelj diska \(file.url.lastPathComponent)"))
         }
         diff.attachParent(parent)
         return reader
@@ -171,32 +170,32 @@ final class QCOW2Reader: DiskReader {
 
     init(file: RandomFile, resolve: (String) -> RandomFile?, depth: Int) throws {
         self.file = file
-        let h = try file.readExactly(at: 0, count: 104, what: "qcow2 zaglavlje")
+        let h = try file.readExactly(at: 0, count: 104, what: String(localized: "qcow2 zaglavlje"))
         let version = h.be(UInt32.self, 4)
-        guard version == 2 || version == 3 else { throw TransferError.unsupported("qcow2 verzija \(version)") }
+        guard version == 2 || version == 3 else { throw TransferError.unsupported(String(localized: "qcow2 verzija \(version)")) }
         clusterBits = Int(h.be(UInt32.self, 20))
-        guard (9...21).contains(clusterBits) else { throw TransferError.corrupt("qcow2 veličina klastera") }
+        guard (9...21).contains(clusterBits) else { throw TransferError.corrupt(String(localized: "qcow2 veličina klastera")) }
         let size = h.be(UInt64.self, 24)
-        guard h.be(UInt32.self, 32) == 0 else { throw TransferError.unsupported("šifrovan qcow2 disk") }
+        guard h.be(UInt32.self, 32) == 0 else { throw TransferError.unsupported(String(localized: "šifrovan qcow2 disk")) }
         let l1Size = Int(h.be(UInt32.self, 36))
         let l1Offset = h.be(UInt64.self, 40)
         if version == 3 {
             let incompatible = h.be(UInt64.self, 72)
             if incompatible & 0b11110 != 0 {
                 // bit 1 corrupt, 2 external data file, 3 zstd kompresija, 4 extended L2
-                throw TransferError.unsupported("qcow2 sa opcijama koje VirtualPC ne čita (0x\(String(incompatible, radix: 16)))")
+                throw TransferError.unsupported(String(localized: "qcow2 sa opcijama koje VirtualPC ne čita (0x\(String(incompatible, radix: 16)))"))
             }
         }
-        let raw = try file.readExactly(at: l1Offset, count: l1Size * 8, what: "qcow2 L1 tabela")
+        let raw = try file.readExactly(at: l1Offset, count: l1Size * 8, what: String(localized: "qcow2 L1 tabela"))
         l1 = (0..<l1Size).map { raw.be(UInt64.self, $0 * 8) }
 
         let backingOffset = h.be(UInt64.self, 8)
         let backingLen = Int(h.be(UInt32.self, 16))
         if backingOffset != 0 && backingLen > 0 {
-            let nameData = try file.readExactly(at: backingOffset, count: backingLen, what: "qcow2 backing ime")
+            let nameData = try file.readExactly(at: backingOffset, count: backingLen, what: String(localized: "qcow2 backing ime"))
             let name = String(decoding: nameData, as: UTF8.self)
             guard let bf = resolve(name) ?? resolve((name as NSString).lastPathComponent) else {
-                throw TransferError.missingFile("backing disk \(name)")
+                throw TransferError.missingFile(String(localized: "backing disk \(name)"))
             }
             backing = try DiskOpener.open(bf, resolve: resolve, depth: depth + 1)
         } else {
@@ -207,7 +206,7 @@ final class QCOW2Reader: DiskReader {
 
     private func l2Table(at offset: UInt64) throws -> [UInt64] {
         if let t = l2Cache[offset] { return t }
-        let raw = try file.readExactly(at: offset, count: unitSize, what: "qcow2 L2 tabela")
+        let raw = try file.readExactly(at: offset, count: unitSize, what: String(localized: "qcow2 L2 tabela"))
         let t = (0..<unitSize / 8).map { raw.be(UInt64.self, $0 * 8) }
         if l2Cache.count > 64 { l2Cache.removeAll(keepingCapacity: true) }
         l2Cache[offset] = t
@@ -260,13 +259,13 @@ final class VDIReader: DiskReader, DifferencingDisk {
 
     init(file: RandomFile) throws {
         self.file = file
-        let h = try file.readExactly(at: 0, count: 0x1c8, what: "VDI zaglavlje")
+        let h = try file.readExactly(at: 0, count: 0x1c8, what: String(localized: "VDI zaglavlje"))
         let version = h.le(UInt32.self, 0x44)
-        guard version >> 16 == 1 else { throw TransferError.unsupported("VDI verzija \(version >> 16).\(version & 0xffff)") }
+        guard version >> 16 == 1 else { throw TransferError.unsupported(String(localized: "VDI verzija \(version >> 16).\(version & 0xffff)")) }
         let type = h.le(UInt32.self, 0x4c)
         switch type {
         case 1, 2, 4: break                               // dinamički, fiksni, diferencijalni (snapshot)
-        default: throw TransferError.unsupported("VDI tip \(type)")
+        default: throw TransferError.unsupported(String(localized: "VDI tip \(type)"))
         }
         isDifferencing = type == 4
         diskUUID = DiskOpener.normalizeUUID(Self.uuid(h, 0x188))       // uuidCreate
@@ -278,9 +277,9 @@ final class VDIReader: DiskReader, DifferencingDisk {
         blockExtra = UInt64(h.le(UInt32.self, 0x17c))
         let blocks = Int(h.le(UInt32.self, 0x180))
         guard blockSize > 0, blockSize % 512 == 0, blocks >= ceilDiv(Int(size), blockSize) else {
-            throw TransferError.corrupt("VDI zaglavlje")
+            throw TransferError.corrupt(String(localized: "VDI zaglavlje"))
         }
-        let raw = try file.readExactly(at: blocksOffset, count: blocks * 4, what: "VDI mapa blokova")
+        let raw = try file.readExactly(at: blocksOffset, count: blocks * 4, what: String(localized: "VDI mapa blokova"))
         blockMap = (0..<blocks).map { raw.le(UInt32.self, $0 * 4) }
         super.init(virtualSize: size, unitSize: blockSize)
     }
@@ -358,7 +357,7 @@ final class VMDKReader: DiskReader, DifferencingDisk {
                 if line.hasPrefix("createType") {
                     let t = line.lowercased()
                     if t.contains("vmfssparse") || t.contains("sesparse") {
-                        throw TransferError.unsupported("VMDK tip \(line)")
+                        throw TransferError.unsupported(String(localized: "VMDK tip \(line)"))
                     }
                 }
                 guard let ext = Self.parseExtentLine(line) else { continue }
@@ -371,18 +370,18 @@ final class VMDKReader: DiskReader, DifferencingDisk {
                         reader = embeddedSparse
                     } else {
                         guard let name = ext.file, let f = resolve(name) else {
-                            throw TransferError.missingFile("VMDK deo \(ext.file ?? "?")")
+                            throw TransferError.missingFile(String(localized: "VMDK deo \(ext.file ?? "?")"))
                         }
                         reader = try VMDKSparseExtent(file: f)
                     }
                 case "FLAT", "VMFS":
                     guard let name = ext.file, let f = resolve(name) else {
-                        throw TransferError.missingFile("VMDK deo \(ext.file ?? "?")")
+                        throw TransferError.missingFile(String(localized: "VMDK deo \(ext.file ?? "?")"))
                     }
                     let sub = try RandomFile(url: f.url, base: f.base + ext.offset * 512, length: ext.sectors * 512)
                     reader = RawReader(file: sub)
                 default:
-                    throw TransferError.unsupported("VMDK ekstent \(ext.type)")
+                    throw TransferError.unsupported(String(localized: "VMDK ekstent \(ext.type)"))
                 }
                 parsed.append(Extent(startSector: sector, sectors: ext.sectors, reader: reader))
                 sector += ext.sectors
@@ -393,7 +392,7 @@ final class VMDKReader: DiskReader, DifferencingDisk {
             parsed = [Extent(startSector: 0, sectors: embeddedSparse.virtualSize / 512, reader: embeddedSparse)]
             sector = embeddedSparse.virtualSize / 512
         }
-        guard !parsed.isEmpty else { throw TransferError.corrupt("VMDK bez ekstenata") }
+        guard !parsed.isEmpty else { throw TransferError.corrupt(String(localized: "VMDK bez ekstenata")) }
         extents = parsed
         super.init(virtualSize: sector * 512, unitSize: 65536)
         diskUUID = uuid
@@ -467,8 +466,8 @@ final class VMDKSparseExtent: DiskReader {
 
     init(file: RandomFile) throws {
         self.file = file
-        var h = try file.readExactly(at: 0, count: 512, what: "VMDK zaglavlje")
-        guard h.le(UInt32.self, 0) == 0x564d444b else { throw TransferError.corrupt("VMDK zaglavlje") }
+        var h = try file.readExactly(at: 0, count: 512, what: String(localized: "VMDK zaglavlje"))
+        guard h.le(UInt32.self, 0) == 0x564d444b else { throw TransferError.corrupt(String(localized: "VMDK zaglavlje")) }
         var gdOffset = h.le(UInt64.self, 56)
         if gdOffset == UInt64.max {
             // streamOptimized: pravi GD offset je u footer-u (kopija zaglavlja, 1024 bajta pre kraja).
@@ -486,7 +485,7 @@ final class VMDKSparseExtent: DiskReader {
         gtEntries = Int(h.le(UInt32.self, 44))
         compressed = flags & 0x10000 != 0
         guard grainSectors >= 1, grainSectors <= 2048, gtEntries > 0, gtEntries <= 65536 else {
-            throw TransferError.corrupt("VMDK zaglavlje")
+            throw TransferError.corrupt(String(localized: "VMDK zaglavlje"))
         }
         if descOffset > 0 && descSize > 0 {
             let d = try file.read(at: descOffset * 512, count: Int(min(descSize, 2048)) * 512)
@@ -507,7 +506,7 @@ final class VMDKSparseExtent: DiskReader {
         let gtSector = gd[gdIndex]
         let gt: [UInt32]
         if let c = gtCache[gtSector] { gt = c } else {
-            let raw = try file.readExactly(at: UInt64(gtSector) * 512, count: gtEntries * 4, what: "VMDK grain tabela")
+            let raw = try file.readExactly(at: UInt64(gtSector) * 512, count: gtEntries * 4, what: String(localized: "VMDK grain tabela"))
             gt = (0..<gtEntries).map { raw.le(UInt32.self, $0 * 4) }
             if gtCache.count > 64 { gtCache.removeAll(keepingCapacity: true) }
             gtCache[gtSector] = gt

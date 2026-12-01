@@ -154,7 +154,7 @@ enum VMDKStreamWriter {
 
         """
         var desc = Data(descriptor.utf8)
-        guard desc.count <= Int(descSectors * 512) else { throw TransferError.corrupt("VMDK deskriptor") }
+        guard desc.count <= Int(descSectors * 512) else { throw TransferError.corrupt(String(localized: "VMDK deskriptor")) }
         desc.append(Data(count: Int(descSectors * 512) - desc.count))
 
         try out.append(header(gdOffset: .max))
