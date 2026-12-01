@@ -19,7 +19,7 @@ enum UbuntuRelease: String, CaseIterable, Identifiable {
 struct UbuntuQuickSetup {
     var name = "Ubuntu Server"
     var release: UbuntuRelease = .noble
-    var username = "vahid"
+    var username = "ubuntu"
     var password = "virtualpc"
     var sshKey = ""
     var cpuCores = 2

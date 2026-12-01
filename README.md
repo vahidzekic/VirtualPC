@@ -118,12 +118,12 @@ The app's `QEMURunner.swift` expects `Frameworks/libqemu-aarch64-softmmu.dylib` 
 The quickest way takes a few taps and no installer:
 
 1. In VirtualPC tap **+**, then **Ubuntu Server u par klikova** (Ubuntu Server in a few taps).
-2. Pick Ubuntu 24.04 or 22.04, set a user name and password (default `vahid` / `virtualpc`) and optionally paste your Mac's SSH public key (`pbcopy < ~/.ssh/id_ed25519.pub`).
+2. Pick Ubuntu 24.04 or 22.04, set a user name and password (default `ubuntu` / `virtualpc`) and optionally paste your Mac's SSH public key (`pbcopy < ~/.ssh/id_ed25519.pub`).
 3. Tap **Napravi** (Create). The app downloads the official Ubuntu Server ARM64 cloud image from cloud-images.ubuntu.com (about 600 MB, verified against `SHA256SUMS` and cached for the next VM), builds a cloud-init seed on the phone and starts the VM with port forward **2222 → 22**.
 4. When the console prints `VIRTUALPC cloud-init finished`, the VM screen shows **SSH je spreman** (SSH is ready). On your Mac, on the same Wi-Fi network:
 
    ```sh
-   ssh -p 2222 vahid@<phone-ip>
+   ssh -p 2222 ubuntu@<phone-ip>
    ```
 
    The exact command, with the phone's IP, is shown on the VM screen with a **Kopiraj** (Copy) button.

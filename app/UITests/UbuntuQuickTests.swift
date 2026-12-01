@@ -1,7 +1,7 @@
 import XCTest
 
 /// "Ubuntu Server u par klikova" od početka do kraja: + meni -> Ubuntu Server u par klikova,
-/// podrazumevano (vahid / virtualpc), "Napravi", pa čeka VM ekran.
+/// podrazumevano (ubuntu / virtualpc), "Napravi", pa čeka VM ekran.
 /// Okruženje (TEST_RUNNER_ prefiks za xcodebuild):
 ///   SHOTS      folder za screenshotove (podrazumevano /tmp)
 ///   WAIT_SSH   sekunde čekanja na "SSH je spreman" (0 = ne čekaj, npr. na simulatoru bez QEMU-a)
@@ -30,7 +30,7 @@ final class UbuntuQuickTests: XCTestCase {
 
         let create = app.buttons["ubuntuCreate"]
         XCTAssertTrue(create.waitForExistence(timeout: 10))
-        XCTAssertEqual((app.textFields["ubuntuUser"].value as? String), "vahid")
+        XCTAssertEqual((app.textFields["ubuntuUser"].value as? String), "ubuntu")
         shot("ubuntu-setup.png")
         XCTAssertTrue(create.isEnabled)
 
