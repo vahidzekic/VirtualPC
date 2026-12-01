@@ -16,7 +16,7 @@ F=$W/tf
 swiftc -O -import-objc-header shim.h -lz \
   $APP/Transfer/BinaryIO.swift $APP/Transfer/Zlib.swift $APP/Transfer/DiskReaders.swift \
   $APP/Transfer/DiskWriters.swift $APP/Transfer/Tar.swift $APP/Transfer/VirtualBoxFormat.swift \
-  $APP/Transfer/VMTransfer.swift $APP/Models/VMConfiguration.swift main.swift -o "$W/vpctool" 2>&1 | tee out/compile.txt
+  $APP/Transfer/VMTransfer.swift $APP/Models/VMConfiguration.swift LinuxShims.swift main.swift -o "$W/vpctool" 2>&1 | tee out/compile.txt
 [[ -x $W/vpctool ]] || { echo "COMPILE FAILED"; exit 1; }
 V=$W/vpctool
 FAILS=0
