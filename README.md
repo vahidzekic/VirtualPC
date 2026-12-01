@@ -84,12 +84,26 @@
   <img src="assets/banners/screens-showcase.png" alt="VM list, new VM form and live console" width="100%">
 </p>
 
+Design renders of the main screens:
+
 | VM list | New VM | Live console |
 |:---:|:---:|:---:|
 | <img src="assets/screenshots/list.png" width="240" alt="VM list"> | <img src="assets/screenshots/create.png" width="240" alt="New VM form"> | <img src="assets/screenshots/detail.png" width="240" alt="VM console"> |
 | Every machine and the JIT status at a glance. | Pick a template, CPU, RAM, disk and forwarded ports. | Watch the boot log and copy the ready-made `ssh` command. |
 
-<!-- SIM-SCREENSHOTS -->
+### The app today
+
+Real screenshots of the current build, taken in the iOS Simulator on the foldable iPhone window and on a 13" iPad. The interface is in Serbian for now (English localization is on the roadmap), and Simulator builds don't embed QEMU, so the display area shows a placeholder instead of a guest screen.
+
+| VM list | Windows 98 (x86) display | Import from VirtualBox | Export to OVA |
+|:---:|:---:|:---:|:---:|
+| <img src="assets/screenshots/sim/01-vm-list.png" width="200" alt="VM list with JIT status"> | <img src="assets/screenshots/sim/03-x86-win98-display-portrait.png" width="200" alt="Windows 98 VM with display, sticky keys and pause"> | <img src="assets/screenshots/sim/06-import-virtualbox-disk.png" width="200" alt="Import sheet for a VirtualBox disk"> | <img src="assets/screenshots/sim/08-export-ova.png" width="200" alt="Export finished, share the OVA"> |
+| Machines, state and JIT status | Screen/console switch, Ctrl/Alt/Shift, pause and stop | Architecture, CPU, RAM and hardware profile are read from the VM | Share through Files or AirDrop, open in VirtualBox |
+
+| Unfolded / landscape split view | iPad, dark mode |
+|:---:|:---:|
+| <img src="assets/screenshots/sim/02-x86-win98-display-split.png" width="420" alt="Split view: list and Windows 98 display"> | <img src="assets/screenshots/sim/14-ipad-dark-win98-display.png" width="300" alt="iPad dark mode with Windows 98 details and full key bar"> |
+
 
 ### Built for foldables and iPad
 
