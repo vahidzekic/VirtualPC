@@ -101,7 +101,7 @@ extension VMState {
         }
     }
     var shortLabel: String {
-        if case .failed = self { return "Greška" }
+        if case .failed = self { return String(localized: "Greška") }
         return label
     }
 }

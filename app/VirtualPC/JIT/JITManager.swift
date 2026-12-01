@@ -15,11 +15,11 @@ final class JITManager: ObservableObject {
         case off, waitingForDebugger, preparing, ready(sizeMB: Int), failed(String)
         var label: String {
             switch self {
-            case .off: "JIT nije uključen (sporo)"
-            case .waitingForDebugger: "Čekam StikDebug…"
-            case .preparing: "Pripremam JIT memoriju…"
-            case .ready(let mb): "JIT spreman (\(mb) MB)"
-            case .failed(let m): "JIT greška: \(m)"
+            case .off: String(localized: "JIT nije uključen (sporo)")
+            case .waitingForDebugger: String(localized: "Čekam StikDebug…")
+            case .preparing: String(localized: "Pripremam JIT memoriju…")
+            case .ready(let mb): String(localized: "JIT spreman (\(mb) MB)")
+            case .failed(let m): String(localized: "JIT greška: \(m)")
             }
         }
     }
@@ -53,13 +53,13 @@ final class JITManager: ObservableObject {
     func enable() {
         guard !isReady else { return }
         #if NO_JIT
-        state = .failed("JIT nije dostupan u App Store verziji")
+        state = .failed(String(localized: "JIT nije dostupan u App Store verziji"))
         #elseif targetEnvironment(simulator)
-        state = .failed("JIT ne radi u simulatoru")
+        state = .failed(String(localized: "JIT ne radi u simulatoru"))
         #else
         if JITStatus.isAvailable { Task { await prepare() }; return }
         guard stikDebugInstalled else {
-            state = .failed("StikDebug nije instaliran")
+            state = .failed(String(localized: "StikDebug nije instaliran"))
             return
         }
         state = .waitingForDebugger
@@ -73,12 +73,12 @@ final class JITManager: ObservableObject {
             if JITStatus.isAvailable { await prepare(); return }
             try? await Task.sleep(for: .milliseconds(500))
         }
-        state = .failed("StikDebug se nije zakačio")
+        state = .failed(String(localized: "StikDebug se nije zakačio"))
     }
 
     private func prepare() async {
         // Nikad brk pre CS_DEBUGGED: neservisiran brk = SIGTRAP.
-        guard JITStatus.isAvailable else { state = .failed("debugger nije zakačen"); return }
+        guard JITStatus.isAvailable else { state = .failed(String(localized: "debugger nije zakačen")); return }
         state = .preparing
         let size = Self.regionSize
         let result: Result<JITRegion, JITError> = await Task.detached(priority: .userInitiated) {
@@ -113,9 +113,9 @@ final class JITManager: ObservableObject {
         case badRegion, remap(Int32), unsupported
         var message: String {
             switch self {
-            case .badRegion: "debugger nije dao ispravan region"
-            case .remap(let kr): "vm_remap nije uspeo (\(kr))"
-            case .unsupported: "nije podržano na ovom uređaju"
+            case .badRegion: String(localized: "debugger nije dao ispravan region")
+            case .remap(let kr): String(localized: "vm_remap nije uspeo (\(kr))")
+            case .unsupported: String(localized: "nije podržano na ovom uređaju")
             }
         }
     }

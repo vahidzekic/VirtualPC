@@ -30,7 +30,7 @@ final class XMLNode {
         let parser = XMLParser(data: data)
         parser.delegate = builder
         guard parser.parse(), let root = builder.root else {
-            throw TransferError.corrupt("XML (\(parser.parserError?.localizedDescription ?? "nepoznata greška"))")
+            throw TransferError.corrupt(String(localized: "XML (\(parser.parserError?.localizedDescription ?? String(localized: "nepoznata greška")))"))
         }
         return root
     }
@@ -75,7 +75,7 @@ enum VirtualBoxFormat {
 
     static func parseOVF(_ data: Data) throws -> ForeignMachine {
         let root = try XMLNode.parse(data)
-        guard root.name == "Envelope" else { throw TransferError.corrupt("OVF (nema Envelope)") }
+        guard root.name == "Envelope" else { throw TransferError.corrupt(String(localized: "OVF (nema Envelope)")) }
         var files: [String: String] = [:]
         for f in root.child("References")?.all("File") ?? [] {
             if let id = f["id"], let href = f["href"] { files[id] = href }
@@ -89,9 +89,9 @@ enum VirtualBoxFormat {
             disks[id] = OVFDisk(file: d["fileRef"].flatMap { files[$0] }, capacity: cap)
         }
         guard let system = root.descendants("VirtualSystem").first else {
-            throw TransferError.unsupported("OVF bez VirtualSystem (više mašina u jednom paketu nije podržano)")
+            throw TransferError.unsupported(String(localized: "OVF bez VirtualSystem (više mašina u jednom paketu nije podržano)"))
         }
-        var m = ForeignMachine(name: system.child("Name")?.trimmed ?? system["id"] ?? "Uvezena VM")
+        var m = ForeignMachine(name: system.child("Name")?.trimmed ?? system["id"] ?? String(localized: "Uvezena VM"))
         if let os = system.child("OperatingSystemSection") {
             m.cimOSID = os["id"].flatMap(Int.init)
             m.osType = os.child("OSType")?.trimmed
@@ -143,9 +143,9 @@ enum VirtualBoxFormat {
     static func parseVBox(_ data: Data) throws -> ForeignMachine {
         let root = try XMLNode.parse(data)
         guard let machine = root.name == "Machine" ? root : root.child("Machine") else {
-            throw TransferError.corrupt(".vbox (nema Machine)")
+            throw TransferError.corrupt(String(localized: ".vbox (nema Machine)"))
         }
-        var m = ForeignMachine(name: machine["name"] ?? "Uvezena VM")
+        var m = ForeignMachine(name: machine["name"] ?? String(localized: "Uvezena VM"))
         apply(machine: machine, to: &m)
 
         // Svi diskovi iz MediaRegistry (snapshot diskovi su ugnježdeni u roditelja).
@@ -173,8 +173,8 @@ enum VirtualBoxFormat {
             let current = machine["currentSnapshot"].flatMap { cur in
                 machine.descendants("Snapshot").first { $0["uuid"] == cur }?["name"]
             }
-            m.notes.append("VM ima \(m.snapshotCount) snapshot(a); uvozi se trenutno stanje"
-                           + (current.map { " (posle snapshot-a „\($0)”)" } ?? "") + ".")
+            m.notes.append(current.map { String(localized: "VM ima \(m.snapshotCount) snapshot(a); uvozi se trenutno stanje (posle snapshot-a „\($0)”).") }
+                           ?? String(localized: "VM ima \(m.snapshotCount) snapshot(a); uvozi se trenutno stanje."))
         }
         return m
     }

@@ -65,7 +65,7 @@ final class QMPClient {
         lock.lock()
         if closed {
             lock.unlock()
-            completion?(.failure(QMPError(message: "QEMU monitor nije dostupan")))
+            completion?(.failure(QMPError(message: String(localized: "QEMU monitor nije dostupan"))))
             return
         }
         let id = nextID
@@ -114,7 +114,7 @@ final class QMPClient {
         let completion = pending.removeValue(forKey: id)
         lock.unlock()
         if let err = obj["error"] as? [String: Any] {
-            completion?(.failure(QMPError(message: err["desc"] as? String ?? "QMP greška")))
+            completion?(.failure(QMPError(message: err["desc"] as? String ?? String(localized: "QMP greška"))))
         } else {
             completion?(.success(obj["return"] ?? [:]))
         }
@@ -127,7 +127,7 @@ final class QMPClient {
         pending = [:]
         queued = []
         lock.unlock()
-        waiting.values.forEach { $0(.failure(QMPError(message: "Veza sa QEMU-om je prekinuta"))) }
+        waiting.values.forEach { $0(.failure(QMPError(message: String(localized: "Veza sa QEMU-om je prekinuta")))) }
         onDisconnect?()
     }
 

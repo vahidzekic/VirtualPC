@@ -31,12 +31,12 @@ struct SnapshotsView: View {
                     .accessibilityIdentifier("newSnapshot")
                 } footer: {
                     Text(state.isActive
-                         ? "Snapshot čuva disk, RAM i stanje uređaja. Vraćanje je trenutno i VM nastavlja tačno odatle."
-                         : "Snapshot se pravi dok VM radi. Vraćanje ugašenog VM-a ga pokreće iz izabranog snapshot-a.")
+                         ? String(localized: "Snapshot čuva disk, RAM i stanje uređaja. Vraćanje je trenutno i VM nastavlja tačno odatle.")
+                         : String(localized: "Snapshot se pravi dok VM radi. Vraćanje ugašenog VM-a ga pokreće iz izabranog snapshot-a."))
                 }
 
                 if let busy {
-                    Section { HStack { ProgressView(); Text(busy.isEmpty ? "Radim…" : busy) } }
+                    Section { HStack { ProgressView(); Text(busy.isEmpty ? String(localized: "Radim…") : busy) } }
                 }
 
                 Section("Snapshot-ovi") {
@@ -83,9 +83,9 @@ struct SnapshotsView: View {
             } message: {
                 Text("VM se kratko zaustavlja dok se RAM upisuje na disk.")
             }
-            .confirmationDialog(toRestore.map { "Vrati „\($0.name)“?" } ?? "", isPresented: Binding(
+            .confirmationDialog(toRestore.map { String(localized: "Vrati „\($0.name)“?") } ?? "", isPresented: Binding(
                 get: { toRestore != nil }, set: { if !$0 { toRestore = nil } }), titleVisibility: .visible) {
-                Button(state.isActive ? "Vrati" : "Pokreni iz snapshot-a") {
+                Button(state.isActive ? String(localized: "Vrati") : String(localized: "Pokreni iz snapshot-a")) {
                     if let s = toRestore {
                         engine.restoreSnapshot(current, name: s.name, store: store)
                         if !state.isActive { dismiss() }
@@ -94,10 +94,10 @@ struct SnapshotsView: View {
                 Button("Otkaži", role: .cancel) {}
             } message: {
                 Text(state.isActive
-                     ? "Trenutno stanje VM-a (i sve izmene na disku posle snapshot-a) se gubi."
-                     : "Izmene na disku posle ovog snapshot-a se gube.")
+                     ? String(localized: "Trenutno stanje VM-a (i sve izmene na disku posle snapshot-a) se gubi.")
+                     : String(localized: "Izmene na disku posle ovog snapshot-a se gube."))
             }
-            .confirmationDialog(toDelete.map { "Obriši „\($0.name)“?" } ?? "", isPresented: Binding(
+            .confirmationDialog(toDelete.map { String(localized: "Obriši „\($0.name)“?") } ?? "", isPresented: Binding(
                 get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
                 Button("Obriši", role: .destructive) {
                     if let s = toDelete { engine.deleteSnapshot(current, name: s.name, store: store) }
@@ -115,7 +115,7 @@ struct SnapshotsView: View {
 
     static func defaultName() -> String {
         let f = DateFormatter()
-        f.dateFormat = "d.M.yyyy. HH:mm:ss"
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return "Snapshot " + f.string(from: Date())
     }
 }
@@ -141,7 +141,7 @@ private struct SnapshotRow: View {
         if snapshot.vmStateSize > 0 {
             parts.append("RAM " + ByteCountFormatter.string(fromByteCount: Int64(snapshot.vmStateSize), countStyle: .memory))
         } else {
-            parts.append("samo disk")
+            parts.append(String(localized: "samo disk"))
         }
         return parts.joined(separator: " · ")
     }

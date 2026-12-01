@@ -20,8 +20,8 @@ struct UbuntuQuickSetupView: View {
                 TextField("Ime VM-a", text: $setup.name)
             } footer: {
                 Text(UbuntuCloudInstaller.cachedImage(setup.release) != nil
-                     ? "Slika je već na telefonu, VM se pravi odmah."
-                     : "Preuzima se zvanična slika sa cloud-images.ubuntu.com (oko 600 MB, Wi-Fi preporučen).")
+                     ? String(localized: "Slika je već na telefonu, VM se pravi odmah.")
+                     : String(localized: "Preuzima se zvanična slika sa cloud-images.ubuntu.com (oko 600 MB, Wi-Fi preporučen)."))
             }
 
             Section {

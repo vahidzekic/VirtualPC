@@ -10,9 +10,9 @@ enum VMArchitecture: String, Codable, CaseIterable, Identifiable {
     var isX86: Bool { self != .aarch64 }
     var label: String {
         switch self {
-        case .aarch64: "ARM64 (brže na iPhone-u)"
-        case .x86_64: "x86 64-bit (sporije)"
-        case .i386: "x86 32-bit (Windows 9x/XP, DOS)"
+        case .aarch64: String(localized: "ARM64 (brže na iPhone-u)")
+        case .x86_64: String(localized: "x86 64-bit (sporije)")
+        case .i386: String(localized: "x86 32-bit (Windows 9x/XP, DOS)")
         }
     }
 }
@@ -27,9 +27,9 @@ enum VMHardwareProfile: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .modern: "Moderan (virtio)"
-        case .legacyPC: "Klasični PC, Win9x (IDE, Cirrus, SB16)"
-        case .windowsXP: "Windows 2000/XP (IDE, Cirrus, AC'97)"
+        case .modern: String(localized: "Moderan (virtio)")
+        case .legacyPC: String(localized: "Klasični PC, Win9x (IDE, Cirrus, SB16)")
+        case .windowsXP: String(localized: "Windows 2000/XP (IDE, Cirrus, AC'97)")
         }
     }
 }
@@ -37,7 +37,7 @@ enum VMHardwareProfile: String, Codable, CaseIterable, Identifiable {
 enum VMDisplayMode: String, Codable, CaseIterable, Identifiable {
     case serialConsole, graphical
     var id: String { rawValue }
-    var label: String { self == .serialConsole ? "Serijska konzola" : "Grafički ekran" }
+    var label: String { self == .serialConsole ? String(localized: "Serijska konzola") : String(localized: "Grafički ekran") }
 }
 
 struct VMConfiguration: Codable, Identifiable, Hashable {
@@ -156,12 +156,12 @@ enum VMState: Equatable {
 
     var label: String {
         switch self {
-        case .stopped: "Zaustavljen"
-        case .starting: "Pokreće se"
-        case .running: "Radi"
-        case .paused: "Pauziran"
-        case .stopping: "Zaustavlja se"
-        case .failed(let m): "Greška: \(m)"
+        case .stopped: String(localized: "Zaustavljen")
+        case .starting: String(localized: "Pokreće se")
+        case .running: String(localized: "Radi")
+        case .paused: String(localized: "Pauziran")
+        case .stopping: String(localized: "Zaustavlja se")
+        case .failed(let m): String(localized: "Greška: \(m)")
         }
     }
 }
