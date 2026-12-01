@@ -93,17 +93,20 @@ Design renders of the main screens:
 
 ### The app today
 
-Real screenshots of the current build, taken in the iOS Simulator on the foldable iPhone window and on a 13" iPad. The interface is in Serbian for now (English localization is on the roadmap), and Simulator builds don't embed QEMU, so the display area shows a placeholder instead of a guest screen.
+Screenshots of the current build (the same set used for the App Store listing).
 
-| VM list | Windows 98 (x86) display | Import from VirtualBox | Export to OVA |
+| VM list | Ubuntu in a few taps | New VM | Import from VirtualBox |
 |:---:|:---:|:---:|:---:|
-| <img src="assets/screenshots/sim/01-vm-list.png" width="200" alt="VM list with JIT status"> | <img src="assets/screenshots/sim/03-x86-win98-display-portrait.png" width="200" alt="Windows 98 VM with display, sticky keys and pause"> | <img src="assets/screenshots/sim/06-import-virtualbox-disk.png" width="200" alt="Import sheet for a VirtualBox disk"> | <img src="assets/screenshots/sim/08-export-ova.png" width="200" alt="Export finished, share the OVA"> |
-| Machines, state and JIT status | Screen/console switch, Ctrl/Alt/Shift, pause and stop | Architecture, CPU, RAM and hardware profile are read from the VM | Share through Files or AirDrop, open in VirtualBox |
+| <img src="docs/AppStore/screenshots/iphone-6.9/01-vm-list.png" width="190" alt="VM list"> | <img src="docs/AppStore/screenshots/iphone-6.9/02-ubuntu-quick-setup.png" width="190" alt="Ubuntu quick setup"> | <img src="docs/AppStore/screenshots/iphone-6.9/04-new-vm.png" width="190" alt="New VM with templates"> | <img src="docs/AppStore/screenshots/iphone-6.9/05-import.png" width="190" alt="Import a VirtualBox disk"> |
+| ARM64 and x86 machines with their state | Version, user, SSH key and hardware on one screen | Templates for Ubuntu, Windows 98 and XP, or start from scratch | CPU, RAM, architecture and hardware profile are read from the VM |
 
-| Unfolded / landscape split view | iPad, dark mode |
+| VM screen | About and licenses |
 |:---:|:---:|
-| <img src="assets/screenshots/sim/02-x86-win98-display-split.png" width="420" alt="Split view: list and Windows 98 display"> | <img src="assets/screenshots/sim/14-ipad-dark-win98-display.png" width="300" alt="iPad dark mode with Windows 98 details and full key bar"> |
+| <img src="docs/AppStore/screenshots/iphone-6.9/03-vm-detail.png" width="190" alt="VM detail with SSH command"> | <img src="docs/AppStore/screenshots/iphone-6.9/06-about.png" width="190" alt="About screen with privacy and GPL notice"> |
 
+<p align="center">
+  <img src="docs/AppStore/screenshots/ipad-13/07-split-view.png" width="80%" alt="iPad split view: VM list and running machine side by side">
+</p>
 
 ### Built for foldables and iPad
 
@@ -336,8 +339,8 @@ Without an embedded QEMU the app still builds and runs in the Simulator with a s
 - [x] Pause, saved state and qcow2 snapshots
 - [x] Import and export, including VirtualBox OVA and snapshot chains
 - [x] App Store build without JIT (TCI)
+- [x] English interface, with Serbian (Latin) localization
 - [ ] App Store release 1.0.0
-- [ ] English and Serbian localization
 - [ ] Shared folders between the Mac and the guest
 - [ ] Microphone input for guests
 - [ ] USB and gamepad passthrough
