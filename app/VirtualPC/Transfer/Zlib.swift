@@ -13,7 +13,7 @@ enum Zlib {
                           src.bindMemory(to: Bytef.self).baseAddress, uLong(input.count), level)
             }
         }
-        guard rc == Z_OK else { throw TransferError.corrupt("zlib kompresija (\(rc))") }
+        guard rc == Z_OK else { throw TransferError.corrupt(String(localized: "zlib kompresija (\(rc))")) }
         out.count = Int(outLen)
         return out
     }
@@ -23,7 +23,7 @@ enum Zlib {
     static func inflate(_ input: Data, outputSize: Int, windowBits: Int32) throws -> Data {
         var stream = z_stream()
         var rc = inflateInit2_(&stream, windowBits, zlibVersion(), Int32(MemoryLayout<z_stream>.size))
-        guard rc == Z_OK else { throw TransferError.corrupt("zlib init (\(rc))") }
+        guard rc == Z_OK else { throw TransferError.corrupt(String(localized: "zlib init (\(rc))")) }
         defer { inflateEnd(&stream) }
         var out = Data(count: outputSize)
         var produced = 0
@@ -39,7 +39,7 @@ enum Zlib {
         }
         // Kraj toka, ili pun izlaz (qcow2/VMDK blok je fiksne veličine).
         guard rc == Z_STREAM_END || (produced == outputSize && (rc == Z_OK || rc == Z_BUF_ERROR)) else {
-            throw TransferError.corrupt("kompresovani blok (zlib \(rc))")
+            throw TransferError.corrupt(String(localized: "kompresovani blok (zlib \(rc))"))
         }
         if produced < outputSize { out.resetBytes(in: produced..<outputSize) }
         return out

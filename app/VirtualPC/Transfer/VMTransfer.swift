@@ -41,7 +41,7 @@ enum VMTransfer {
     /// sve dok se uvoz ne završi.
     static func analyze(_ urls: [URL]) throws -> ImportPlan {
         let files = expand(urls)
-        guard !files.isEmpty else { throw TransferError.missingFile("nijedan fajl nije izabran") }
+        guard !files.isEmpty else { throw TransferError.missingFile(String(localized: "nijedan fajl nije izabran")) }
         func ext(_ u: URL) -> String { u.pathExtension.lowercased() }
         func first(_ e: String) -> URL? { files.first { ext($0) == e } }
 
@@ -62,7 +62,7 @@ enum VMTransfer {
         // Kod podeljenog VMDK-a biramo deskriptor, a ne njegove delove (-flat, -s001...).
         let candidates = disks.filter { !isVMDKPart($0.lastPathComponent) }
         guard var disk = candidates.first ?? disks.first else {
-            throw TransferError.unsupported("nisam našao VM ni disk. Podržano: .vpcvm, .ova, .ovf, .vbox, .vdi, .vmdk, .qcow2, .img")
+            throw TransferError.unsupported(String(localized: "nisam našao VM ni disk. Podržano: .vpcvm, .ova, .ovf, .vbox, .vdi, .vmdk, .qcow2, .img"))
         }
         let resolve = fileResolver(files, near: disk)
         let index = DiskIndex(files: candidates, resolve: resolve)
@@ -79,7 +79,7 @@ enum VMTransfer {
         let archive = try RandomFile(url: url)
         let entries = try Tar.list(archive)
         guard let cfg = entries.first(where: { ($0.name as NSString).lastPathComponent == "config.json" }) else {
-            throw TransferError.corrupt("\(url.lastPathComponent) nema config.json")
+            throw TransferError.corrupt(String(localized: "\(url.lastPathComponent) nema config.json"))
         }
         var config = try JSONDecoder().decode(VMConfiguration.self,
                                               from: try archive.readExactly(at: cfg.offset, count: Int(cfg.size), what: "config.json"))
@@ -93,7 +93,7 @@ enum VMTransfer {
         let archive = try RandomFile(url: url)
         let entries = try Tar.list(archive)
         guard let ovf = entries.first(where: { $0.name.lowercased().hasSuffix(".ovf") }) else {
-            throw TransferError.corrupt("OVA bez .ovf deskriptora")
+            throw TransferError.corrupt(String(localized: "OVA bez .ovf deskriptora"))
         }
         let m = try VirtualBoxFormat.parseOVF(try archive.readExactly(at: ovf.offset, count: Int(ovf.size), what: "OVF"))
         let resolve: (String) -> RandomFile? = { name in
@@ -108,13 +108,13 @@ enum VMTransfer {
                              resolve: @escaping (String) -> RandomFile?,
                              parentByUUID: ((String) -> RandomFile?)? = nil) throws -> ImportPlan {
         guard let diskName = m.diskFile else {
-            throw TransferError.unsupported("VM nema hard disk")
+            throw TransferError.unsupported(String(localized: "VM nema hard disk"))
         }
         if diskName.lowercased().hasSuffix(".gz") {
-            throw TransferError.unsupported("kompresovan disk u OVF paketu (.gz)")
+            throw TransferError.unsupported(String(localized: "kompresovan disk u OVF paketu (.gz)"))
         }
         guard let file = resolve(diskName) else {
-            throw TransferError.missingFile("\(baseName(diskName)). Izaberi i disk (ili ceo folder VM-a) zajedno sa \(source.lastPathComponent).")
+            throw TransferError.missingFile(String(localized: "\(baseName(diskName)). Izaberi i disk (ili ceo folder VM-a) zajedno sa \(source.lastPathComponent)."))
         }
         let reader = try DiskOpener.open(file, resolve: resolve, parentByUUID: parentByUUID)
         var config = VirtualBoxFormat.configuration(for: m)
@@ -122,9 +122,9 @@ enum VMTransfer {
         var notes = m.notes
         let chain = DiskOpener.chainLength(reader)
         if chain > 1, reader is DifferencingDisk {
-            notes.append("Snapshot lanac od \(chain) diskova se spaja u jedan disk.")
+            notes.append(String(localized: "Snapshot lanac od \(chain) diskova se spaja u jedan disk."))
         }
-        if m.extraDisks > 0 { notes.append("VM ima još \(m.extraDisks) disk(a); uvozi se samo prvi.") }
+        if m.extraDisks > 0 { notes.append(String(localized: "VM ima još \(m.extraDisks) disk(a); uvozi se samo prvi.")) }
         // qcow2 bez backing fajla se kopira kakav jeste (brže); sve ostalo se konvertuje.
         var copyAsIs: URL?
         if let q = reader as? QCOW2Reader, q.backing == nil, file.base == 0 { copyAsIs = file.url }
@@ -239,7 +239,7 @@ enum VMTransfer {
                     while pos < e.size {
                         try cancel.check()
                         let chunk = try archive.read(at: e.offset + pos, count: Int(min(4 << 20, e.size - pos)))
-                        guard !chunk.isEmpty else { throw TransferError.corrupt("arhiva je kraća nego što treba") }
+                        guard !chunk.isEmpty else { throw TransferError.corrupt(String(localized: "arhiva je kraća nego što treba")) }
                         try out.append(chunk)
                         pos += UInt64(chunk.count)
                         done += UInt64(chunk.count)
@@ -273,7 +273,7 @@ enum VMTransfer {
     enum ExportFormat: String, CaseIterable, Identifiable {
         case native, ova
         var id: String { rawValue }
-        var label: String { self == .native ? "VirtualPC paket (.vpcvm)" : "VirtualBox (.ova)" }
+        var label: String { self == .native ? String(localized: "VirtualPC paket (.vpcvm)") : "VirtualBox (.ova)" }
         var fileExtension: String { self == .native ? VMTransfer.nativeExtension : "ova" }
     }
 

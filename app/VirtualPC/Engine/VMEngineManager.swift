@@ -28,7 +28,7 @@ final class VMEngineManager: ObservableObject {
         var vm = vm
         states[vm.id] = .starting
         do { try store.ensureDisk(for: vm) } catch {
-            append(vm, "[Ne mogu da napravim disk: \(error.localizedDescription)]\n")
+            append(vm, String(localized: "[Ne mogu da napravim disk: \(error.localizedDescription)]\n"))
         }
         diskURLs[vm.id] = store.diskURL(for: vm)
         refreshSnapshots(vm, store: store)
@@ -55,7 +55,7 @@ final class VMEngineManager: ObservableObject {
         args.nativeAudio = args.hasSound && QEMURunner.hasNativeAudio(variant)
         append(vm, "$ " + args.arguments.joined(separator: " ") + "\n")
         if let restoring {
-            append(vm, restoring == DiskSnapshot.suspendName ? "[Nastavljam sačuvano stanje]\n" : "[Vraćam snapshot „\(restoring)“]\n")
+            append(vm, restoring == DiskSnapshot.suspendName ? String(localized: "[Nastavljam sačuvano stanje]\n") : String(localized: "[Vraćam snapshot „\(restoring)“]\n"))
         }
         if vm.keepRunningInBackground { BackgroundKeeper.shared.acquire() }
 
@@ -149,7 +149,7 @@ final class VMEngineManager: ObservableObject {
     private func startReal(_ vm: VMConfiguration, args: QEMUArguments, variant: QEMURunner.Variant?, display: VNCSession?,
                            store: VMStore) {
         realRunning.insert(vm.id)
-        append(vm, variant?.jit == true ? "JIT aktivan.\n" : "JIT nije aktivan: QEMU radi kao interpreter (TCI), boot traje duže.\n")
+        append(vm, variant?.jit == true ? String(localized: "JIT aktivan.\n") : String(localized: "JIT nije aktivan: QEMU radi kao interpreter (TCI), boot traje duže.\n"))
         let log: (String) -> Void = { [weak self] text in
             Task { @MainActor in self?.append(vm, text) }
         }
@@ -163,8 +163,8 @@ final class VMEngineManager: ObservableObject {
                 self.qmps[vm.id] = nil
                 self.busy[vm.id] = nil
                 self.displays[vm.id]?.disconnect()
-                self.append(vm, "\n[QEMU završio, kod \(exitCode)]\n")
-                self.states[vm.id] = exitCode == 0 ? .stopped : .failed("kod \(exitCode)")
+                self.append(vm, String(localized: "\n[QEMU završio, kod \(exitCode)]\n"))
+                self.states[vm.id] = exitCode == 0 ? .stopped : .failed(String(localized: "kod \(exitCode)"))
                 if args.nativeAudio { NativeAudio.shared.end() }
                 self.refreshSnapshots(vm)
                 if vm.keepRunningInBackground { BackgroundKeeper.shared.release() }
@@ -201,10 +201,10 @@ final class VMEngineManager: ObservableObject {
         if let path = UserDefaults.standard.string(forKey: "VNCTestSocket") {
             display?.connect(socket: URL(fileURLWithPath: path))
         } else {
-            display?.markUnavailable("Simulacija: QEMU još nije ugrađen")
+            display?.markUnavailable(String(localized: "Simulacija: QEMU još nije ugrađen"))
         }
         #else
-        display?.markUnavailable("Simulacija: QEMU još nije ugrađen")
+        display?.markUnavailable(String(localized: "Simulacija: QEMU još nije ugrađen"))
         #endif
         Task {
             try? await Task.sleep(for: .seconds(1))
@@ -250,7 +250,7 @@ final class VMEngineManager: ObservableObject {
                 toDelete.append(DiskSnapshot.suspendName)
             }
             guard !toDelete.isEmpty else { return }
-            busy[vm.id] = "Brišem stare snapshot-ove…"
+            busy[vm.id] = String(localized: "Brišem stare snapshot-ove…")
             defer { busy[vm.id] = nil }
             var failed: [String] = []
             for name in toDelete {
@@ -313,7 +313,7 @@ final class VMEngineManager: ObservableObject {
     /// Sačuvaj RAM i uređaje u disk (snapshot "vpc-suspend") i ugasi QEMU. Sledeći start nastavlja odatle.
     func suspend(_ vm: VMConfiguration) {
         guard state(of: vm).isActive else { return }
-        run(vm, "Čuvam stanje…") { qmp in
+        run(vm, String(localized: "Čuvam stanje…")) { qmp in
             guard let qmp else {
                 self.simSave(vm, DiskSnapshot.suspendName)
                 self.states[vm.id] = .stopping
@@ -327,7 +327,7 @@ final class VMEngineManager: ObservableObject {
                 if self.states[vm.id] == .running { _ = try? await qmp.execute("cont") }
                 throw error
             }
-            self.append(vm, "\n[Stanje sačuvano, gasim VM]\n")
+            self.append(vm, String(localized: "\n[Stanje sačuvano, gasim VM]\n"))
             self.states[vm.id] = .stopping
             qmp.send("quit")
         }
@@ -335,20 +335,20 @@ final class VMEngineManager: ObservableObject {
 
     func createSnapshot(_ vm: VMConfiguration, name: String) {
         guard state(of: vm).isActive else { return }
-        run(vm, "Pravim snapshot…") { qmp in
+        run(vm, String(localized: "Pravim snapshot…")) { qmp in
             guard let qmp else { self.simSave(vm, name); return }
             try await qmp.human("savevm " + Self.hmpQuote(name))
-            self.append(vm, "\n[Snapshot „\(name)“ napravljen]\n")
+            self.append(vm, String(localized: "\n[Snapshot „\(name)“ napravljen]\n"))
         }
     }
 
     /// Dok VM radi, loadvm vraća disk, RAM i uređaje odmah (bez restarta). Kad je ugašen, VM se pokreće iz snapshot-a.
     func restoreSnapshot(_ vm: VMConfiguration, name: String, store: VMStore) {
         if state(of: vm).isActive {
-            run(vm, "Vraćam snapshot…") { qmp in
+            run(vm, String(localized: "Vraćam snapshot…")) { qmp in
                 guard let qmp else { return }
                 try await qmp.human("loadvm " + Self.hmpQuote(name))
-                self.append(vm, "\n[Vraćen snapshot „\(name)“]\n")
+                self.append(vm, String(localized: "\n[Vraćen snapshot „\(name)“]\n"))
             }
         } else {
             start(vm, store: store, restoring: name)
@@ -357,7 +357,7 @@ final class VMEngineManager: ObservableObject {
 
     func deleteSnapshot(_ vm: VMConfiguration, name: String, store: VMStore) {
         if state(of: vm).isActive {
-            run(vm, "Brišem snapshot…") { qmp in
+            run(vm, String(localized: "Brišem snapshot…")) { qmp in
                 guard let qmp else { self.simSnapshots[vm.id]?.removeAll { $0.name == name }; return }
                 try await qmp.human("delvm " + Self.hmpQuote(name))
             }
@@ -381,11 +381,11 @@ final class VMEngineManager: ObservableObject {
     /// nije rezervisano i ne postoji već.
     func validateSnapshotName(_ raw: String, for vm: VMConfiguration) -> String? {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.isEmpty { return "Upiši ime" }
-        if name.allSatisfy(\.isNumber) { return "Ime ne može biti samo broj" }
-        if name == DiskSnapshot.suspendName { return "To ime je rezervisano" }
-        if name.utf8.count > 120 { return "Ime je predugačko" }
-        if (snapshots[vm.id] ?? []).contains(where: { $0.name == name }) { return "Snapshot sa tim imenom već postoji" }
+        if name.isEmpty { return String(localized: "Upiši ime") }
+        if name.allSatisfy(\.isNumber) { return String(localized: "Ime ne može biti samo broj") }
+        if name == DiskSnapshot.suspendName { return String(localized: "To ime je rezervisano") }
+        if name.utf8.count > 120 { return String(localized: "Ime je predugačko") }
+        if (snapshots[vm.id] ?? []).contains(where: { $0.name == name }) { return String(localized: "Snapshot sa tim imenom već postoji") }
         return nil
     }
 
@@ -399,7 +399,7 @@ final class VMEngineManager: ObservableObject {
         Task {
             do { try await op(qmp) } catch {
                 lastError[vm.id] = error.localizedDescription
-                append(vm, "\n[Greška: \(error.localizedDescription)]\n")
+                append(vm, String(localized: "\n[Greška: \(error.localizedDescription)]\n"))
             }
             // Stanje uzimamo od QEMU-a: loadvm ostavlja VM pauziran ako ne uspe ("restore-vm"),
             // a uspešan loadvm vraća ono stanje koje je bilo pre (radi ili pauziran).

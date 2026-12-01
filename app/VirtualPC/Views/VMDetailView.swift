@@ -140,7 +140,7 @@ struct VMSummaryCard: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(state.label), \(vm.cpuCores) CPU, \(vm.memoryMB) MB")
-            .accessibilityHint(expanded ? "Sakrij detalje" : "Prikaži detalje")
+            .accessibilityHint(expanded ? String(localized: "Sakrij detalje") : String(localized: "Prikaži detalje"))
             if expanded {
                 VMInfoGrid(vm: vm)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -241,7 +241,7 @@ struct ConsoleView: View {
         VStack(spacing: 6) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    Text(text.isEmpty ? "Konzola je prazna." : text)
+                    Text(text.isEmpty ? String(localized: "Konzola je prazna.") : text)
                         .font(.system(.footnote, design: .monospaced))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
@@ -291,14 +291,14 @@ struct VMInfoGrid: View {
             GridRow { Text("Arhitektura").foregroundStyle(.secondary); Text(vm.architecture.label) }
             GridRow { Text("CPU / RAM").foregroundStyle(.secondary); Text("\(vm.cpuCores) jezgra · \(vm.memoryMB) MB") }
             GridRow { Text("Disk").foregroundStyle(.secondary); Text("\(vm.diskSizeGB) GB qcow2") }
-            GridRow { Text("ISO").foregroundStyle(.secondary); Text(vm.isoFileName ?? "nema") }
+            GridRow { Text("ISO").foregroundStyle(.secondary); Text(vm.isoFileName ?? String(localized: "nema")) }
             GridRow { Text("Prikaz").foregroundStyle(.secondary); Text(vm.display.label) }
             if vm.architecture.isX86 {
                 GridRow { Text("Hardver").foregroundStyle(.secondary); Text(vm.hardware.label) }
             }
             GridRow {
                 Text("Portovi").foregroundStyle(.secondary)
-                Text(vm.portForwards.isEmpty ? "nema" :
+                Text(vm.portForwards.isEmpty ? String(localized: "nema") :
                      vm.portForwards.map { "\($0.hostPort) → \($0.guestPort)" }.joined(separator: ", "))
             }
         }
@@ -316,7 +316,7 @@ struct SSHInfoView: View {
     @State private var ip = NetworkInfo.wifiIPv4()
     @State private var copied = false
 
-    private var command: String { "ssh -p \(port) \(user)@\(ip ?? "<IP telefona>")" }
+    private var command: String { "ssh -p \(port) \(user)@\(ip ?? String(localized: "<IP telefona>"))" }
 
     var body: some View {
         // Uspravno na Duo-u (~360 pt) komanda i dugme ne staju u isti red.
@@ -347,7 +347,7 @@ struct SSHInfoView: View {
                     Label("SSH je spreman", systemImage: "checkmark.circle.fill")
                         .font(.caption).foregroundStyle(.green)
                 } else {
-                    Text(ip == nil ? "Telefon nije na Wi-Fi mreži" : "Sa Mac-a na istoj Wi-Fi mreži")
+                    Text(ip == nil ? String(localized: "Telefon nije na Wi-Fi mreži") : String(localized: "Sa Mac-a na istoj Wi-Fi mreži"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -359,7 +359,7 @@ struct SSHInfoView: View {
             UIPasteboard.general.string = command
             copied = true
         } label: {
-            Label(copied ? "Kopirano" : "Kopiraj", systemImage: copied ? "checkmark" : "doc.on.doc")
+            Label(copied ? String(localized: "Kopirano") : String(localized: "Kopiraj"), systemImage: copied ? "checkmark" : "doc.on.doc")
         }
         .buttonStyle(.bordered)
         .controlSize(.small)

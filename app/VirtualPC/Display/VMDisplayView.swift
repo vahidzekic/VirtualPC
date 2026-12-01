@@ -25,7 +25,7 @@ struct VMDisplayView: View {
                     VStack(spacing: 8) {
                         if case .closed(let err) = session.status {
                             Image(systemName: "display.trianglebadge.exclamationmark").font(.largeTitle)
-                            Text(err ?? "Ekran je zatvoren")
+                            Text(err ?? String(localized: "Ekran je zatvoren"))
                         } else {
                             ProgressView().tint(.white)
                             Text("Čekam ekran VM-a…")
@@ -66,7 +66,7 @@ private struct TouchHints: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(session.absolutePointer && session.touchMode == .direct
-                  ? "Dodirni gde želiš da klikneš" : "Prevuci prstom da pomeriš kursor, dodirni za klik",
+                  ? String(localized: "Dodirni gde želiš da klikneš") : String(localized: "Prevuci prstom da pomeriš kursor, dodirni za klik"),
                   systemImage: "hand.point.up.left")
             Label("Dva prsta: desni klik i točkić · Štipni za zum", systemImage: "hand.pinch")
             if let onFullScreen {
@@ -95,17 +95,17 @@ private struct KeyBar: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 key(systemImage: keyboardVisible ? "keyboard.chevron.compact.down" : "keyboard",
-                    label: "Tastatura", on: keyboardVisible) { keyboardVisible.toggle() }
+                    label: String(localized: "Tastatura"), on: keyboardVisible) { keyboardVisible.toggle() }
                 latch("Ctrl", Keysym.control)
                 latch("Alt", Keysym.alt)
                 latch("Shift", Keysym.shift)
                 key("Esc") { session.tap(Keysym.escape) }
                 key("Tab") { session.tap(Keysym.tab) }
-                key(systemImage: "return", label: "Enter") { session.tap(Keysym.enter) }
-                key(systemImage: "arrow.left", label: "Levo") { session.tap(Keysym.left) }
-                key(systemImage: "arrow.up", label: "Gore") { session.tap(Keysym.up) }
-                key(systemImage: "arrow.down", label: "Dole") { session.tap(Keysym.down) }
-                key(systemImage: "arrow.right", label: "Desno") { session.tap(Keysym.right) }
+                key(systemImage: "return", label: String(localized: "Enter")) { session.tap(Keysym.enter) }
+                key(systemImage: "arrow.left", label: String(localized: "Levo")) { session.tap(Keysym.left) }
+                key(systemImage: "arrow.up", label: String(localized: "Gore")) { session.tap(Keysym.up) }
+                key(systemImage: "arrow.down", label: String(localized: "Dole")) { session.tap(Keysym.down) }
+                key(systemImage: "arrow.right", label: String(localized: "Desno")) { session.tap(Keysym.right) }
                 key("Start") { session.tap(Keysym.windows) }
                 Menu("Windows") {
                     Button("Ctrl+Alt+Del") { session.combo([Keysym.control, Keysym.alt, Keysym.delete]) }
@@ -134,20 +134,20 @@ private struct KeyBar: View {
                     Button("Pause/Break") { session.tap(Keysym.pause) }
                 }
                 .buttonStyle(.bordered)
-                key(systemImage: "cursorarrow.click.2", label: "Desni klik") { session.click(4) }
+                key(systemImage: "cursorarrow.click.2", label: String(localized: "Desni klik")) { session.click(4) }
                 if session.absolutePointer {
                     key(systemImage: session.touchMode == .direct ? "hand.point.up.left" : "rectangle.and.hand.point.up.left",
-                        label: session.touchMode == .direct ? "Dodir: direktno" : "Dodir: touchpad") {
+                        label: session.touchMode == .direct ? String(localized: "Dodir: direktno") : String(localized: "Dodir: touchpad")) {
                         session.touchMode = session.touchMode == .direct ? .trackpad : .direct
                     }
                 }
                 if zoomed {
-                    key(systemImage: "arrow.down.right.and.arrow.up.left", label: "Uklopi ekran") { zoomed = false }
+                    key(systemImage: "arrow.down.right.and.arrow.up.left", label: String(localized: "Uklopi ekran")) { zoomed = false }
                 }
                 key(systemImage: session.soundEnabled ? "speaker.wave.2" : "speaker.slash",
-                    label: "Zvuk") { session.soundEnabled.toggle() }
+                    label: String(localized: "Zvuk")) { session.soundEnabled.toggle() }
                 if let onFullScreen {
-                    key(systemImage: "arrow.up.left.and.arrow.down.right", label: "Ceo ekran", action: onFullScreen)
+                    key(systemImage: "arrow.up.left.and.arrow.down.right", label: String(localized: "Ceo ekran"), action: onFullScreen)
                 }
             }
             .font(.footnote)

@@ -19,9 +19,9 @@ enum Tar {
         var paxPath: String?
         var paxSize: UInt64?
         while pos + 512 <= file.length {
-            let h = try file.readExactly(at: pos, count: 512, what: "tar zaglavlje")
+            let h = try file.readExactly(at: pos, count: 512, what: String(localized: "tar zaglavlje"))
             if h.isAllZero { break }
-            guard verifyChecksum(h) else { throw TransferError.corrupt("tar zaglavlje (checksum)") }
+            guard verifyChecksum(h) else { throw TransferError.corrupt(String(localized: "tar zaglavlje (checksum)")) }
             let type = h[h.startIndex + 156]
             var size = parseNumber(h.subdata(in: 124..<136))
             if let s = paxSize { size = s }
@@ -34,10 +34,10 @@ enum Tar {
             }
             switch type {
             case UInt8(ascii: "L"):                       // GNU dugo ime za sledeći zapis
-                let d = try file.readExactly(at: dataStart, count: Int(size), what: "tar ime")
+                let d = try file.readExactly(at: dataStart, count: Int(size), what: String(localized: "tar ime"))
                 longName = cString(d)
             case UInt8(ascii: "x"):                       // pax zaglavlje
-                let d = try file.readExactly(at: dataStart, count: Int(size), what: "pax zaglavlje")
+                let d = try file.readExactly(at: dataStart, count: Int(size), what: String(localized: "pax zaglavlje"))
                 for (k, v) in parsePax(d) {
                     if k == "path" { paxPath = v }
                     if k == "size", let n = UInt64(v) { paxSize = n }

@@ -19,7 +19,7 @@ enum UbuntuRelease: String, CaseIterable, Identifiable {
 struct UbuntuQuickSetup {
     var name = "Ubuntu Server"
     var release: UbuntuRelease = .noble
-    var username = "vahid"
+    var username = "ubuntu"
     var password = "virtualpc"
     var sshKey = ""
     var cpuCores = 2
@@ -190,8 +190,8 @@ final class UbuntuCloudInstaller: ObservableObject {
         case noChecksum, checksumMismatch
         var errorDescription: String? {
             switch self {
-            case .noChecksum: "Ne mogu da pročitam SHA256SUMS sa cloud-images.ubuntu.com."
-            case .checksumMismatch: "Preuzeta slika nije ispravna (SHA256 se ne poklapa). Pokušaj ponovo."
+            case .noChecksum: String(localized: "Ne mogu da pročitam SHA256SUMS sa cloud-images.ubuntu.com.")
+            case .checksumMismatch: String(localized: "Preuzeta slika nije ispravna (SHA256 se ne poklapa). Pokušaj ponovo.")
             }
         }
     }

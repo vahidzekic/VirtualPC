@@ -48,7 +48,7 @@ final class TransferCenter: ObservableObject {
         releaseAccess()
         scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
         inboxFiles = urls.filter { $0.path.contains("/Documents/Inbox/") }
-        job = Job(title: "Čitam \(urls[0].lastPathComponent)…", progress: nil, cancel: TransferCancellation())
+        job = Job(title: String(localized: "Čitam \(urls[0].lastPathComponent)…"), progress: nil, cancel: TransferCancellation())
         Task.detached(priority: .userInitiated) {
             let result = Result { try VMTransfer.analyze(urls) }
             await MainActor.run {
@@ -71,8 +71,9 @@ final class TransferCenter: ObservableObject {
     func performImport(_ plan: ImportPlan, store: VMStore) {
         self.plan = nil
         let cancel = TransferCancellation()
-        let what = plan.formatLabel == "VirtualPC" ? "Uvozim" : "Konvertujem disk za"
-        job = Job(title: "\(what) „\(plan.config.name)“…", progress: 0, cancel: cancel)
+        let name = plan.config.name
+        let title = plan.formatLabel == "VirtualPC" ? String(localized: "Uvozim „\(name)“…") : String(localized: "Konvertujem disk za „\(name)“…")
+        job = Job(title: title, progress: 0, cancel: cancel)
         let root = store.root
         let report = progressReporter()
         Task.detached(priority: .userInitiated) {
@@ -111,7 +112,7 @@ final class TransferCenter: ObservableObject {
             n += 1
         }
         let cancel = TransferCancellation()
-        job = Job(title: "Izvozim „\(vm.name)“ (\(format == .ova ? "VirtualBox OVA" : "VirtualPC"))…", progress: 0, cancel: cancel)
+        job = Job(title: String(localized: "Izvozim „\(vm.name)“ (\(format == .ova ? "VirtualBox OVA" : "VirtualPC"))…"), progress: 0, cancel: cancel)
         let report = progressReporter()
         let target = dest
         Task.detached(priority: .userInitiated) {
